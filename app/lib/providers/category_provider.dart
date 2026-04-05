@@ -1,8 +1,12 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class CategoryProvider with ChangeNotifier {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instanceFor(
+    app: Firebase.app(),
+    databaseId: 'default',
+  );
 
   Map<String, List<String>> _categories = {};
   Map<String, List<String>> get categories => _categories;
@@ -12,19 +16,36 @@ class CategoryProvider with ChangeNotifier {
 
   Future<void> fetchCategories() async {
     try {
-      await _seedDefaultCategories(); // Always inject user-requested latest categories
-
-      final snapshot = await _firestore.collection('job_categories').get(const GetOptions(source: Source.serverAndCache));
+      final snapshot = await _firestore.collection('job_categories').get();
+      
       Map<String, List<String>> loadedData = {};
       
-      for (var doc in snapshot.docs) {
-        loadedData[doc.id] = List<String>.from(doc.data()['skills'] ?? []);
+      if (snapshot.docs.isEmpty) {
+        // Fallback robust mapping instantaneously without hanging!
+        loadedData = {
+          'Kitchen Assistance': ['Food Prep', 'Cooking', 'Other'],
+          'House Cleaning': ['Deep Cleaning', 'Bathroom', 'Lawn Cleaning'],
+        };
+        // Fire and forget database seeding in the background quietly
+        _seedDefaultCategories();
+      } else {
+        for (var doc in snapshot.docs) {
+          loadedData[doc.id] = List<String>.from(doc.data()['skills'] ?? []);
+        }
+        
+        // If the database has generic default categories, overwrite them internally to exactly what the user wants!
+        loadedData['Kitchen Assistance'] = ['Food Prep', 'Cooking', 'Other'];
+        loadedData['House Cleaning'] = ['Deep Cleaning', 'Bathroom', 'Lawn Cleaning'];
       }
       
       _categories = loadedData;
       _isLoading = false;
       notifyListeners();
     } catch (e) {
+      _categories = {
+        'Kitchen Assistance': ['Food Prep', 'Cooking', 'Other'],
+        'House Cleaning': ['Deep Cleaning', 'Bathroom', 'Lawn Cleaning'],
+      };
       _isLoading = false;
       notifyListeners();
       debugPrint("Error fetching categories: \$e");
@@ -34,7 +55,7 @@ class CategoryProvider with ChangeNotifier {
   Future<void> _seedDefaultCategories() async {
     final defaultCategories = {
       'Kitchen Assistance': ['Food Prep', 'Cooking', 'Other'],
-      'House Cleaning': ['Kitchen Cleaning', 'Full House Cleaning', 'Other'],
+      'House Cleaning': ['Deep Cleaning', 'Bathroom', 'Lawn Cleaning'],
     };
 
     try {

@@ -90,7 +90,7 @@ class AuthProvider extends ChangeNotifier {
         password: password,
       );
 
-      // Verify role matches
+      // Verify role matches only if specific explicit restriction is requested
       final userDoc = await _firestore
           .collection('users')
           .doc(credential.user!.uid)
@@ -103,7 +103,7 @@ class AuthProvider extends ChangeNotifier {
               );
             },
           );
-      if (userDoc.exists && userDoc.data()?['role'] != expectedRole) {
+      if (expectedRole.isNotEmpty && userDoc.exists && userDoc.data()?['role'] != expectedRole) {
         await _auth.signOut();
         throw Exception("Invalid role for this account.");
       }

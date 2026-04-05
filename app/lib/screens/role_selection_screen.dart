@@ -69,9 +69,9 @@ class RoleSelectionScreen extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          // Defaulting to client for login if they just click generic login
+                          // Blank parameter triggers the unified generic portal UI natively
                           builder: (context) =>
-                              const AuthScreen(role: 'client', isLogin: true),
+                              const AuthScreen(role: '', isLogin: true),
                         ),
                       );
                     },

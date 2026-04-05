@@ -208,7 +208,7 @@ class _HelperProfileSetupScreenState extends State<HelperProfileSetupScreen> {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 Text(
-                  '\${_portfolioPaths.length}/6',
+                  '${_portfolioPaths.length}/6',
                   style: const TextStyle(fontSize: 14, color: Colors.grey),
                 ),
               ],

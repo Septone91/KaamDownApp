@@ -20,7 +20,10 @@ class _AuthScreenState extends State<AuthScreen> {
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
-  String get _displayRole => widget.role == 'client' ? 'Host' : 'Helper';
+  String get _displayRole {
+    if (widget.role.isEmpty) return 'Kaam Down';
+    return widget.role == 'client' ? 'Host' : 'Helper';
+  }
 
   @override
   void initState() {
@@ -114,7 +117,7 @@ class _AuthScreenState extends State<AuthScreen> {
               children: [
                 Text(
                   _isLogin
-                      ? 'Log in to your $_displayRole account'
+                      ? (widget.role.isEmpty ? 'Log in to your account' : 'Log in to your $_displayRole account')
                       : 'Sign up as a $_displayRole',
                   style: const TextStyle(
                     fontSize: 24,

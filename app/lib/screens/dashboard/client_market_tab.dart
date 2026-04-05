@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
@@ -22,7 +23,10 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
 
   Future<void> _fetchHelpers() async {
     setState(() {
-      Query query = FirebaseFirestore.instance.collection(
+      Query query = FirebaseFirestore.instanceFor(
+        app: Firebase.app(),
+        databaseId: 'default',
+      ).collection(
         'available_contractors',
       );
 
@@ -182,7 +186,7 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
               ),
               Badge(
                 isLabelVisible: _selectedFilters.isNotEmpty,
-                label: Text('\${_selectedFilters.length}'),
+                label: Text('${_selectedFilters.length}'),
                 child: TextButton.icon(
                   onPressed: _showFilterSheet,
                   icon: const Icon(Icons.filter_list),
