@@ -1,0 +1,118 @@
+{
+  "project_info": {
+    "project_number": "783680685259",
+    "project_id": "kaam-down-test",
+    "storage_bucket": "kaam-down-test.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:783680685259:android:1d445751d9a59390b5074e",
+        "android_client_info": {
+          "package_name": "com.antigravity.kaamdown"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "783680685259-3l3itsuaus2b7p567pk3i7njqe2rbt6g.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAdlSbGV8KXVTKPPxTtlcEgOdpRewDw5h8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "783680685259-3l3itsuaus2b7p567pk3i7njqe2rbt6g.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "783680685259-6g58o3vruc6041q79djhnorrv9perc9c.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.kaamDownApp"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:783680685259:android:063ffe67e60cc7c2b5074e",
+        "android_client_info": {
+          "package_name": "com.example.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "783680685259-3l3itsuaus2b7p567pk3i7njqe2rbt6g.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAdlSbGV8KXVTKPPxTtlcEgOdpRewDw5h8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "783680685259-3l3itsuaus2b7p567pk3i7njqe2rbt6g.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "783680685259-6g58o3vruc6041q79djhnorrv9perc9c.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.kaamDownApp"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:783680685259:android:84763e3d5fcc26f4b5074e",
+        "android_client_info": {
+          "package_name": "com.example.kaam_down_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "783680685259-3l3itsuaus2b7p567pk3i7njqe2rbt6g.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAdlSbGV8KXVTKPPxTtlcEgOdpRewDw5h8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "783680685259-3l3itsuaus2b7p567pk3i7njqe2rbt6g.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "783680685259-6g58o3vruc6041q79djhnorrv9perc9c.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.kaamDownApp"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

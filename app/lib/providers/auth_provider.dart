@@ -1,0 +1,234 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class AuthProvider extends ChangeNotifier {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instanceFor(
+    app: Firebase.app(),
+    databaseId: 'default',
+  );
+
+  User? _user;
+  String? _userRole; // 'client' or 'contractor'
+  bool _profileCompleted = false;
+
+  String? _name;
+  String? _city;
+  String? _state;
+  String? _zip;
+
+  bool _helperProfileCompleted = false;
+  String? _bio;
+  List<String> _skills = [];
+  List<String> _portfolioUrls = [];
+  bool _isAvailable = false;
+
+  User? get user => _user;
+  String? get userRole => _userRole;
+  bool get profileCompleted => _profileCompleted;
+  bool get isAuthenticated => _user != null;
+  String? get name => _name;
+  String? get city => _city;
+  String? get state => _state;
+  String? get zip => _zip;
+
+  bool get helperProfileCompleted => _helperProfileCompleted;
+  String? get bio => _bio;
+  List<String> get skills => _skills;
+  List<String> get portfolioUrls => _portfolioUrls;
+  bool get isAvailable => _isAvailable;
+
+  AuthProvider() {
+    _auth.authStateChanges().listen(_onAuthStateChanged);
+  }
+
+  Future<void> _onAuthStateChanged(User? user) async {
+    _user = user;
+    if (user != null) {
+      await _fetchUserRole(user.uid);
+    } else {
+      _userRole = null;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _fetchUserRole(String uid) async {
+    try {
+      final doc = await _firestore.collection('users').doc(uid).get();
+      if (doc.exists) {
+        final data = doc.data();
+        if (data != null) {
+          _userRole = data['role'] as String?;
+          _profileCompleted = data['profileCompleted'] ?? false;
+          _name = data['name'] as String?;
+          _city = data['city'] as String?;
+          _state = data['state'] as String?;
+          _zip = data['zip'] as String?;
+
+          _helperProfileCompleted = data['helperProfileCompleted'] ?? false;
+          _bio = data['bio'] as String?;
+          _skills = List<String>.from(data['skills'] ?? []);
+          _portfolioUrls = List<String>.from(data['portfolioUrls'] ?? []);
+          _isAvailable = data['isAvailable'] ?? false;
+        }
+      }
+    } catch (e) {
+      debugPrint("Error fetching user role: \$e");
+    }
+  }
+
+  Future<void> signInWithEmail(
+    String email,
+    String password,
+    String expectedRole,
+  ) async {
+    try {
+      final credential = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      // Verify role matches
+      final userDoc = await _firestore
+          .collection('users')
+          .doc(credential.user!.uid)
+          .get()
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () {
+              throw Exception(
+                "Could not verify user role. Server unreachable.",
+              );
+            },
+          );
+      if (userDoc.exists && userDoc.data()?['role'] != expectedRole) {
+        await _auth.signOut();
+        throw Exception("Invalid role for this account.");
+      }
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> signUpWithEmail(
+    String email,
+    String password,
+    String role,
+  ) async {
+    try {
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      _firestore.collection('users').doc(credential.user!.uid).set({
+        'email': email,
+        'role': role,
+        'profileCompleted': false,
+        'helperProfileCompleted': false,
+        'isAvailable': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      _userRole = role;
+      _profileCompleted = false;
+      _helperProfileCompleted = false;
+      _isAvailable = false;
+      notifyListeners();
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> updateProfileDetails({
+    required String name,
+    required String city,
+    required String state,
+    required String zip,
+    required String facebookUrl,
+  }) async {
+    if (_user == null) return;
+    try {
+      await _firestore.collection('users').doc(_user!.uid).update({
+        'name': name,
+        'city': city,
+        'state': state,
+        'zip': zip,
+        'facebookUrl': facebookUrl,
+        'profileCompleted': true,
+      });
+      _name = name;
+      _city = city;
+      _state = state;
+      _zip = zip;
+      _profileCompleted = true;
+      notifyListeners();
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> updateHelperProfileDetails({
+    required String bio,
+    required List<String> skills,
+    required List<String> portfolioUrls,
+  }) async {
+    if (_user == null) return;
+    try {
+      await _firestore.collection('users').doc(_user!.uid).update({
+        'bio': bio,
+        'skills': skills,
+        'portfolioUrls': portfolioUrls,
+        'helperProfileCompleted': true,
+      });
+      _bio = bio;
+      _skills = skills;
+      _portfolioUrls = portfolioUrls;
+      _helperProfileCompleted = true;
+      notifyListeners();
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> toggleAvailability(bool isAvailable) async {
+    if (_user == null) return;
+    try {
+      await _firestore.collection('users').doc(_user!.uid).update({
+        'isAvailable': isAvailable,
+      });
+
+      if (isAvailable) {
+        // Sync vital details to an unauthenticated list exclusively for fast Client fetching
+        await _firestore
+            .collection('available_contractors')
+            .doc(_user!.uid)
+            .set({
+              'name': _name,
+              'city': _city,
+              'state': _state,
+              'bio': _bio,
+              'skills': _skills,
+              'timestamp': FieldValue.serverTimestamp(),
+            });
+      } else {
+        // Drop them from the fast index explicitly
+        await _firestore
+            .collection('available_contractors')
+            .doc(_user!.uid)
+            .delete();
+      }
+
+      _isAvailable = isAvailable;
+      notifyListeners();
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> signOut() async {
+    await _auth.signOut();
+  }
+}

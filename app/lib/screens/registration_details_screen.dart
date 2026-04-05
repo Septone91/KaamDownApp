@@ -1,0 +1,232 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:app/providers/auth_provider.dart';
+
+class RegistrationDetailsScreen extends StatefulWidget {
+  const RegistrationDetailsScreen({super.key});
+
+  @override
+  State<RegistrationDetailsScreen> createState() =>
+      _RegistrationDetailsScreenState();
+}
+
+class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  final _nameController = TextEditingController();
+  final _cityController = TextEditingController();
+  final _zipController = TextEditingController();
+  final _fbUrlController = TextEditingController();
+
+  String? _selectedState;
+  bool _isLoading = false;
+
+  final List<String> _usStates = [
+    'AL',
+    'AK',
+    'AZ',
+    'AR',
+    'CA',
+    'CO',
+    'CT',
+    'DE',
+    'FL',
+    'GA',
+    'HI',
+    'ID',
+    'IL',
+    'IN',
+    'IA',
+    'KS',
+    'KY',
+    'LA',
+    'ME',
+    'MD',
+    'MA',
+    'MI',
+    'MN',
+    'MS',
+    'MO',
+    'MT',
+    'NE',
+    'NV',
+    'NH',
+    'NJ',
+    'NM',
+    'NY',
+    'NC',
+    'ND',
+    'OH',
+    'OK',
+    'OR',
+    'PA',
+    'RI',
+    'SC',
+    'SD',
+    'TN',
+    'TX',
+    'UT',
+    'VT',
+    'VA',
+    'WA',
+    'WV',
+    'WI',
+    'WY',
+  ];
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _cityController.dispose();
+    _zipController.dispose();
+    _fbUrlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      await authProvider.updateProfileDetails(
+        name: _nameController.text.trim(),
+        city: _cityController.text.trim(),
+        state: _selectedState!,
+        zip: _zipController.text.trim(),
+        facebookUrl: _fbUrlController.text.trim(),
+      );
+      // Navigation is automatically handled by AuthWrapper in main.dart
+      // when `profileCompleted` flips to true!
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Complete Profile'),
+        automaticallyImplyLeading:
+            false, // Prevent going back to Auth Screen manually
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24.0),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Almost done! We just need a few more details to set up your account.',
+                style: TextStyle(fontSize: 16, height: 1.4),
+              ),
+              const SizedBox(height: 32),
+
+              // Name
+              TextFormField(
+                controller: _nameController,
+                decoration: const InputDecoration(labelText: 'Full Name'),
+                keyboardType: TextInputType.name,
+                textCapitalization: TextCapitalization.words,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\s]')),
+                ],
+                validator: (val) =>
+                    val == null || val.isEmpty ? 'Required' : null,
+              ),
+              const SizedBox(height: 16),
+
+              // City
+              TextFormField(
+                controller: _cityController,
+                decoration: const InputDecoration(labelText: 'City'),
+                keyboardType: TextInputType.text,
+                textCapitalization: TextCapitalization.words,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\s]')),
+                ],
+                validator: (val) =>
+                    val == null || val.isEmpty ? 'Required' : null,
+              ),
+              const SizedBox(height: 16),
+
+              // State and Zip Code Row
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 1,
+                    child: DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(labelText: 'State'),
+                      value: _selectedState,
+                      items: _usStates.map((String state) {
+                        return DropdownMenuItem(
+                          value: state,
+                          child: Text(state),
+                        );
+                      }).toList(),
+                      onChanged: (val) => setState(() => _selectedState = val),
+                      validator: (val) => val == null ? 'Required' : null,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 1,
+                    child: TextFormField(
+                      controller: _zipController,
+                      decoration: const InputDecoration(labelText: 'Zip Code'),
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      validator: (val) {
+                        if (val == null || val.isEmpty) return 'Required';
+                        if (val.length < 5) return 'Invalid Zip';
+                        return null;
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Facebook URL
+              TextFormField(
+                controller: _fbUrlController,
+                decoration: const InputDecoration(
+                  labelText: 'Facebook Profile URL',
+                  hintText: 'https://facebook.com/yourprofile',
+                ),
+                keyboardType: TextInputType.url,
+                validator: (val) {
+                  if (val == null || val.isEmpty) return 'Required';
+                  if (!val.toLowerCase().contains('facebook.com')) {
+                    return 'Must be a valid Facebook URL';
+                  }
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 48),
+              ElevatedButton(
+                onPressed: _submit,
+                child: const Text('Complete Profile'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
