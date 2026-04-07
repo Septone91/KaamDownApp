@@ -2,9 +2,17 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
+import 'package:app/providers/category_provider.dart';
 
-class ContractorProfileTab extends StatelessWidget {
+class ContractorProfileTab extends StatefulWidget {
   const ContractorProfileTab({super.key});
+
+  @override
+  State<ContractorProfileTab> createState() => _ContractorProfileTabState();
+}
+
+class _ContractorProfileTabState extends State<ContractorProfileTab> {
+  bool _isEditingSkills = false;
 
   String _getInitials(String? name) {
     if (name == null || name.trim().isEmpty) return '??';
@@ -15,14 +23,112 @@ class ContractorProfileTab extends StatelessWidget {
     return names[0][0].toUpperCase();
   }
 
+  void _addSkill(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
+    
+    final existingSkills = authProvider.skills;
+    final allCategories = categoryProvider.categories.keys.toList();
+    final availableCategories = allCategories.where((c) => !existingSkills.contains(c)).toList();
+
+    if (availableCategories.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You have added all available skills.')));
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Add Skill', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Divider(),
+              Expanded(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: availableCategories.length,
+                  itemBuilder: (ctx, i) {
+                    return ListTile(
+                      title: Text(availableCategories[i]),
+                      onTap: () {
+                        final newSkills = List<String>.from(existingSkills)..add(availableCategories[i]);
+                        authProvider.updateHelperProfileDetails(
+                          bio: authProvider.bio ?? '',
+                          skills: newSkills,
+                          portfolioUrls: authProvider.portfolioUrls,
+                        );
+                        Navigator.pop(ctx);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSkillChip(BuildContext context, String label, AuthProvider authProvider) {
+    if (_isEditingSkills) {
+      return InputChip(
+        label: Text(label),
+        backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+        labelStyle: TextStyle(
+          color: Theme.of(context).primaryColor,
+          fontWeight: FontWeight.bold,
+        ),
+        side: BorderSide.none,
+        deleteIcon: const Icon(Icons.cancel, size: 18),
+        onDeleted: () {
+          final newSkills = List<String>.from(authProvider.skills)..remove(label);
+          authProvider.updateHelperProfileDetails(
+            bio: authProvider.bio ?? '',
+            skills: newSkills,
+            portfolioUrls: authProvider.portfolioUrls,
+          );
+        },
+      );
+    }
+    
+    return Chip(
+      label: Text(label),
+      backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+      labelStyle: TextStyle(
+        color: Theme.of(context).primaryColor,
+        fontWeight: FontWeight.bold,
+      ),
+      side: BorderSide.none,
+    );
+  }
+
+  Widget _buildSectionHeader(String title, IconData icon, {VoidCallback? onAction, String? actionText}) {
+    return Row(
+      children: [
+        Icon(icon, color: Colors.grey.shade700),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        const Spacer(),
+        if (actionText != null && onAction != null)
+          TextButton(onPressed: onAction, child: Text(actionText)),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
     final userName = authProvider.name ?? 'Helper';
     final userInitials = _getInitials(authProvider.name);
-    final userLocation =
-        '${authProvider.city ?? ''}, ${authProvider.state ?? ''} ${authProvider.zip ?? ''}'
-            .trim();
+    final userLocation = '${authProvider.city ?? ''}, ${authProvider.state ?? ''} ${authProvider.zip ?? ''}'.trim();
     final userEmail = authProvider.user?.email ?? '';
 
     final bio = authProvider.bio ?? 'Bio not provided.';
@@ -94,11 +200,20 @@ class ContractorProfileTab extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 32),
-            _buildSectionHeader('Bio', Icons.info_outline),
+            _buildSectionHeader('Bio', Icons.info_outline, actionText: 'Edit', onAction: () {}),
             const SizedBox(height: 8),
             Text(bio, style: const TextStyle(height: 1.5)),
             const SizedBox(height: 32),
-            _buildSectionHeader('Skills', Icons.build_circle_outlined),
+            _buildSectionHeader(
+              'Skills', 
+              Icons.build_circle_outlined,
+              actionText: _isEditingSkills ? 'Done' : 'Edit',
+              onAction: () {
+                setState(() {
+                  _isEditingSkills = !_isEditingSkills;
+                });
+              }
+            ),
             const SizedBox(height: 16),
             Wrap(
               spacing: 8,
@@ -107,16 +222,16 @@ class ContractorProfileTab extends StatelessWidget {
                 if (skills.isEmpty)
                   const Text('No skills listed yet.')
                 else
-                  ...skills.map((s) => _buildSkillChip(context, s)).toList(),
+                  ...skills.map((s) => _buildSkillChip(context, s, authProvider)).toList(),
                 ActionChip(
                   label: const Text('+ Add Skill'),
-                  onPressed: () {},
+                  onPressed: () => _addSkill(context),
                   backgroundColor: Colors.grey.shade200,
                 ),
               ],
             ),
             const SizedBox(height: 32),
-            _buildSectionHeader('Portfolio', Icons.photo_library_outlined),
+            _buildSectionHeader('Portfolio', Icons.photo_library_outlined, actionText: 'Edit', onAction: () {}),
             const SizedBox(height: 16),
             if (portfolioUrls.isEmpty)
               const Text('No portfolio images added yet.')
@@ -142,36 +257,10 @@ class ContractorProfileTab extends StatelessWidget {
                   );
                 },
               ),
+            const SizedBox(height: 32),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title, IconData icon) {
-    return Row(
-      children: [
-        Icon(icon, color: Colors.grey.shade700),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const Spacer(),
-        TextButton(onPressed: () {}, child: const Text('Edit')),
-      ],
-    );
-  }
-
-  Widget _buildSkillChip(BuildContext context, String label) {
-    return Chip(
-      label: Text(label),
-      backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
-      labelStyle: TextStyle(
-        color: Theme.of(context).primaryColor,
-        fontWeight: FontWeight.bold,
-      ),
-      side: BorderSide.none,
     );
   }
 }

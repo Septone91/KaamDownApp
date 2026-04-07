@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import 'package:app/providers/category_provider.dart';
+import 'package:app/screens/dashboard/helper_detail_screen.dart';
 
 class ClientMarketTab extends StatefulWidget {
   const ClientMarketTab({super.key});
@@ -292,7 +293,17 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                                   ),
                                 ),
                                 ElevatedButton(
-                                  onPressed: () {},
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => HelperDetailScreen(
+                                          helperId: docs[index].id,
+                                          helperData: data,
+                                        ),
+                                      ),
+                                    );
+                                  },
                                   style: ElevatedButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 16,
@@ -302,17 +313,11 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                   ),
-                                  child: const Text('Hire'),
+                                  child: const Text('View'),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
-                            Text(
-                              bio,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13, height: 1.4),
-                            ),
+
                             const SizedBox(height: 12),
                             Wrap(
                               spacing: 8,

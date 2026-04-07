@@ -8,7 +8,10 @@ import 'package:app/providers/category_provider.dart';
 import 'package:image_picker/image_picker.dart';
 
 class CreateJobPostScreen extends StatefulWidget {
-  const CreateJobPostScreen({super.key});
+  final String? existingJobId;
+  final Map<String, dynamic>? existingJobData;
+
+  const CreateJobPostScreen({super.key, this.existingJobId, this.existingJobData});
 
   @override
   State<CreateJobPostScreen> createState() => _CreateJobPostScreenState();
@@ -28,10 +31,34 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
   String _budgetAmount = '';
 
   final List<String> _photoPaths = [];
+  final List<String> _selectedSubcategories = [];
   bool _isLoading = false;
 
   final List<String> _timingOptions = ['ASAP', 'Within 1 Week', 'Within 1 Month', 'Flexible'];
   final List<String> _budgetOptions = ['Fixed Price', 'Hourly', 'Quote Needed'];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.existingJobData != null) {
+      final data = widget.existingJobData!;
+      _title = data['title'] ?? '';
+      _category = data['category'];
+      _description = data['description'] ?? '';
+      _city = data['city'] ?? '';
+      _state = data['state'] ?? '';
+      _zip = data['zip'] ?? '';
+      _timing = data['timingWindow'] ?? 'Flexible';
+      _budgetType = data['budgetType'] ?? 'Fixed Price';
+      _budgetAmount = data['budgetAmount'] != null ? data['budgetAmount'].toString() : '';
+      if (data['photoUrls'] != null) {
+        _photoPaths.addAll(List<String>.from(data['photoUrls']));
+      }
+      if (data['subcategories'] != null) {
+        _selectedSubcategories.addAll(List<String>.from(data['subcategories']));
+      }
+    }
+  }
 
   Future<void> _pickImage() async {
     if (_photoPaths.length >= 6) {
@@ -61,34 +88,56 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
       return;
     }
 
+    if (_selectedSubcategories.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select at least one subcategory requirement to post.')));
+      return;
+    }
+
     _formKey.currentState!.save();
     setState(() => _isLoading = true);
 
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      
       final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
-      await db.collection('jobs').add({
-        'clientId': authProvider.user!.uid,
-        'clientName': authProvider.name ?? 'Valued Client',
-        'title': _title,
-        'category': _category,
-        'description': _description,
-        'city': _city,
-        'state': _state,
-        'zip': _zip,
-        'timingWindow': _timing,
-        'budgetType': _budgetType,
-        'budgetAmount': _budgetType == 'Quote Needed' ? null : double.tryParse(_budgetAmount),
-        'photoUrls': _photoPaths, // Local paths mapping for MVP
-        'status': 'open',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+
+      if (widget.existingJobId != null) {
+        await db.collection('jobs').doc(widget.existingJobId).update({
+          'title': _title,
+          'category': _category,
+          'description': _description,
+          'city': _city,
+          'state': _state,
+          'zip': _zip,
+          'timingWindow': _timing,
+          'budgetType': _budgetType,
+          'budgetAmount': _budgetType == 'Quote Needed' ? null : double.tryParse(_budgetAmount),
+          'photoUrls': _photoPaths,
+          'subcategories': _selectedSubcategories,
+        });
+      } else {
+        await db.collection('jobs').add({
+          'clientId': authProvider.user!.uid,
+          'clientName': authProvider.name ?? 'Valued Client',
+          'title': _title,
+          'category': _category,
+          'description': _description,
+          'city': _city,
+          'state': _state,
+          'zip': _zip,
+          'timingWindow': _timing,
+          'budgetType': _budgetType,
+          'budgetAmount': _budgetType == 'Quote Needed' ? null : double.tryParse(_budgetAmount),
+          'photoUrls': _photoPaths,
+          'subcategories': _selectedSubcategories,
+          'status': 'open',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
 
       setState(() => _isLoading = false);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Job posted successfully!')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.existingJobId != null ? 'Job updated successfully!' : 'Job posted successfully!')));
         Navigator.pop(context);
       }
     } catch (e) {
@@ -102,9 +151,14 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
   @override
   Widget build(BuildContext context) {
     final categories = Provider.of<CategoryProvider>(context).categories.keys.toList();
+    if (_category != null && !categories.contains(_category)) {
+      _category = null; // Prevent mismatched older categories breaking Dropdown
+    }
+
+    final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Job Post')),
+      appBar: AppBar(title: Text(widget.existingJobId != null ? 'Edit Job Post' : 'Create Job Post')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : Form(
@@ -115,6 +169,7 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     TextFormField(
+                      initialValue: _title,
                       decoration: const InputDecoration(labelText: 'Job Title'),
                       validator: (val) => val == null || val.isEmpty ? 'Required' : null,
                       onSaved: (val) => _title = val!.trim(),
@@ -124,10 +179,39 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
                       decoration: const InputDecoration(labelText: 'Service Category'),
                       value: _category,
                       items: categories.map((cat) => DropdownMenuItem(value: cat, child: Text(cat))).toList(),
-                      onChanged: (val) => setState(() => _category = val),
+                      onChanged: (val) {
+                        setState(() {
+                          _category = val;
+                          _selectedSubcategories.clear();
+                        });
+                      },
                     ),
+                    if (_category != null && categoryProvider.categories.containsKey(_category)) ...[
+                      const SizedBox(height: 16),
+                      const Text('Required Subcategories', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      const SizedBox(height: 8),
+                      ...categoryProvider.categories[_category]!.map((String subcategory) {
+                        return CheckboxListTile(
+                          title: Text(subcategory, style: const TextStyle(fontSize: 14)),
+                          value: _selectedSubcategories.contains(subcategory),
+                          onChanged: (bool? checked) {
+                            setState(() {
+                              if (checked == true) {
+                                _selectedSubcategories.add(subcategory);
+                              } else {
+                                _selectedSubcategories.remove(subcategory);
+                              }
+                            });
+                          },
+                          controlAffinity: ListTileControlAffinity.leading,
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                        );
+                      }).toList(),
+                    ],
                     const SizedBox(height: 16),
                     TextFormField(
+                      initialValue: _description,
                       decoration: const InputDecoration(labelText: 'Job Description'),
                       maxLines: 4,
                       validator: (val) => val == null || val.isEmpty ? 'Required' : null,
@@ -141,6 +225,7 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
                         Expanded(
                           flex: 2,
                           child: TextFormField(
+                            initialValue: _city,
                             decoration: const InputDecoration(labelText: 'City'),
                             validator: (val) => val == null || val.isEmpty ? 'Required' : null,
                             onSaved: (val) => _city = val!.trim(),
@@ -149,6 +234,7 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: TextFormField(
+                            initialValue: _state,
                             decoration: const InputDecoration(labelText: 'State'),
                             validator: (val) => val == null || val.isEmpty ? 'Required' : null,
                             onSaved: (val) => _state = val!.trim(),
@@ -157,6 +243,7 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: TextFormField(
+                            initialValue: _zip,
                             decoration: const InputDecoration(labelText: 'ZIP'),
                             validator: (val) => val == null || val.isEmpty ? 'Required' : null,
                             onSaved: (val) => _zip = val!.trim(),
@@ -181,6 +268,7 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
                     if (_budgetType != 'Quote Needed') ...[
                       const SizedBox(height: 16),
                       TextFormField(
+                        initialValue: _budgetAmount,
                         decoration: const InputDecoration(labelText: 'Budget Amount (\$)'),
                         keyboardType: TextInputType.number,
                         validator: (val) => val == null || val.isEmpty ? 'Required' : null,
@@ -242,7 +330,7 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                       onPressed: _submitJob,
-                      child: const Text('Post Job', style: TextStyle(fontSize: 16)),
+                      child: Text(widget.existingJobId != null ? 'Update Job' : 'Post Job', style: const TextStyle(fontSize: 16)),
                     ),
                   ],
                 ),
