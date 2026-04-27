@@ -1,9 +1,20 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:app/screens/dashboard/user_reviews_screen.dart';
+import 'package:app/screens/dashboard/privacy_security_screen.dart';
+import 'package:app/screens/dashboard/help_support_screen.dart';
 
-class ClientProfileTab extends StatelessWidget {
+class ClientProfileTab extends StatefulWidget {
   const ClientProfileTab({super.key});
+
+  @override
+  State<ClientProfileTab> createState() => _ClientProfileTabState();
+}
+
+class _ClientProfileTabState extends State<ClientProfileTab> {
 
   String _getInitials(String? name) {
     if (name == null || name.trim().isEmpty) return '??';
@@ -12,6 +23,101 @@ class ClientProfileTab extends StatelessWidget {
       return '${names[0][0]}${names[names.length - 1][0]}'.toUpperCase();
     }
     return names[0][0].toUpperCase();
+  }
+
+  Future<void> _pickProfileImage() async {
+    try {
+      final picker = ImagePicker();
+      final pickedFile = await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
+      if (pickedFile != null) {
+        if (!mounted) return;
+        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+        await authProvider.updateProfileImage(pickedFile.path);
+      }
+    } catch (e) {
+      debugPrint("Error picking image: $e");
+    }
+  }
+
+  void _editName(BuildContext context, String currentName) {
+    final controller = TextEditingController(text: currentName);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Name'),
+        content: TextField(
+          controller: controller,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'Enter your name'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+              final newName = controller.text.trim();
+              if (newName.isNotEmpty) {
+                final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                await authProvider.updateName(newName);
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _editLocation(BuildContext context, String currentCity, String currentState, String currentZip) {
+    final cityController = TextEditingController(text: currentCity);
+    final stateController = TextEditingController(text: currentState);
+    final zipController = TextEditingController(text: currentZip);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Location'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: cityController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'City'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: stateController,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(labelText: 'State (e.g. CA)'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: zipController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'ZIP Code'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+              final city = cityController.text.trim();
+              final state = stateController.text.trim();
+              final zip = zipController.text.trim();
+              if (city.isNotEmpty && state.isNotEmpty && zip.isNotEmpty) {
+                final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                await authProvider.updateLocation(city, state, zip);
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -23,6 +129,7 @@ class ClientProfileTab extends StatelessWidget {
         '${authProvider.city ?? ''}, ${authProvider.state ?? ''} ${authProvider.zip ?? ''}'
             .trim();
     final userEmail = authProvider.user?.email ?? '';
+    final profileImageUrl = authProvider.profileImageUrl;
 
     return SingleChildScrollView(
       child: Padding(
@@ -37,28 +144,31 @@ class ClientProfileTab extends StatelessWidget {
                   CircleAvatar(
                     radius: 50,
                     backgroundColor: Colors.grey.shade200,
-                    child: Text(
-                      userInitials,
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).primaryColor,
-                      ),
-                    ),
+                    backgroundImage: profileImageUrl != null ? FileImage(File(profileImageUrl)) : null,
+                    child: profileImageUrl == null
+                        ? Text(
+                            userInitials,
+                            style: TextStyle(
+                              fontSize: 32,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).primaryColor,
+                            ),
+                          )
+                        : null,
                   ),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 3),
-                    ),
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.edit,
-                        color: Colors.white,
-                        size: 20,
+                  GestureDetector(
+                    onTap: _pickProfileImage,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white, width: 2),
                       ),
-                      onPressed: () {},
+                      child: const Text(
+                        'EDIT',
+                        style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
                 ],
@@ -70,7 +180,7 @@ class ClientProfileTab extends StatelessWidget {
               icon: Icons.person_outline,
               title: 'Name',
               value: userName,
-              onTap: () {},
+              onTap: () => _editName(context, authProvider.name ?? ''),
             ),
             const SizedBox(height: 16),
             _buildSettingsItem(
@@ -78,7 +188,7 @@ class ClientProfileTab extends StatelessWidget {
               icon: Icons.location_on_outlined,
               title: 'Location',
               value: userLocation,
-              onTap: () {},
+              onTap: () => _editLocation(context, authProvider.city ?? '', authProvider.state ?? '', authProvider.zip ?? ''),
             ),
             const SizedBox(height: 16),
             _buildSettingsItem(
@@ -86,7 +196,49 @@ class ClientProfileTab extends StatelessWidget {
               icon: Icons.email_outlined,
               title: 'Email',
               value: userEmail,
-              onTap: () {},
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Email cannot be changed at this time.')));
+              },
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.star, color: Colors.amber),
+              ),
+              title: Text(
+                'Rating',
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+              ),
+              subtitle: Text(
+                authProvider.reviewCount > 0
+                    ? '${authProvider.averageRating.toStringAsFixed(1)} (${authProvider.reviewCount} reviews)'
+                    : 'No reviews yet',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: Colors.black,
+                ),
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () {
+                if (authProvider.user != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => UserReviewsScreen(
+                        userId: authProvider.user!.uid,
+                        userName: authProvider.name ?? 'User',
+                      ),
+                    ),
+                  );
+                }
+              },
             ),
             const SizedBox(height: 32),
             const Divider(),
@@ -95,14 +247,24 @@ class ClientProfileTab extends StatelessWidget {
               context,
               icon: Icons.security,
               title: 'Privacy & Security',
-              onTap: () {},
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()),
+                );
+              },
             ),
             const SizedBox(height: 16),
             _buildActionItem(
               context,
               icon: Icons.help_outline,
               title: 'Help & Support',
-              onTap: () {},
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const HelpSupportScreen()),
+                );
+              },
             ),
           ],
         ),

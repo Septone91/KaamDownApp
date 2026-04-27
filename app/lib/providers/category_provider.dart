@@ -23,8 +23,9 @@ class CategoryProvider with ChangeNotifier {
       if (snapshot.docs.isEmpty) {
         // Fallback robust mapping instantaneously without hanging!
         loadedData = {
-          'Kitchen Assistance': ['Food Prep', 'Cooking', 'Other'],
-          'House Cleaning': ['Deep Cleaning', 'Bathroom', 'Lawn Cleaning'],
+          'Kitchen Assistance': ['Food Shopping', 'Food Prepping', 'Food Cooking'],
+          'Cleaning Services': ['Full House', 'Kitchen Cleaning', 'Lawn Cleaning'],
+          'Gardening Services': ['Lawn Cleaning', 'Gardening'],
         };
         // Fire and forget database seeding in the background quietly
         _seedDefaultCategories();
@@ -34,8 +35,13 @@ class CategoryProvider with ChangeNotifier {
         }
         
         // If the database has generic default categories, overwrite them internally to exactly what the user wants!
-        loadedData['Kitchen Assistance'] = ['Food Prep', 'Cooking', 'Other'];
-        loadedData['House Cleaning'] = ['Deep Cleaning', 'Bathroom', 'Lawn Cleaning'];
+        loadedData['Kitchen Assistance'] = ['Food Shopping', 'Food Prepping', 'Food Cooking'];
+        loadedData['Cleaning Services'] = ['Full House', 'Kitchen Cleaning', 'Lawn Cleaning'];
+        loadedData['Gardening Services'] = ['Lawn Cleaning', 'Gardening'];
+        loadedData.remove('House Cleaning');
+        
+        // Seed default categories anyway to update existing databases
+        _seedDefaultCategories();
       }
       
       _categories = loadedData;
@@ -43,19 +49,21 @@ class CategoryProvider with ChangeNotifier {
       notifyListeners();
     } catch (e) {
       _categories = {
-        'Kitchen Assistance': ['Food Prep', 'Cooking', 'Other'],
-        'House Cleaning': ['Deep Cleaning', 'Bathroom', 'Lawn Cleaning'],
+        'Kitchen Assistance': ['Food Shopping', 'Food Prepping', 'Food Cooking'],
+        'Cleaning Services': ['Full House', 'Kitchen Cleaning', 'Lawn Cleaning'],
+        'Gardening Services': ['Lawn Cleaning', 'Gardening'],
       };
       _isLoading = false;
       notifyListeners();
-      debugPrint("Error fetching categories: \$e");
+      debugPrint("Error fetching categories: $e");
     }
   }
 
   Future<void> _seedDefaultCategories() async {
     final defaultCategories = {
-      'Kitchen Assistance': ['Food Prep', 'Cooking', 'Other'],
-      'House Cleaning': ['Deep Cleaning', 'Bathroom', 'Lawn Cleaning'],
+      'Kitchen Assistance': ['Food Shopping', 'Food Prepping', 'Food Cooking'],
+      'Cleaning Services': ['Full House', 'Kitchen Cleaning', 'Lawn Cleaning'],
+      'Gardening Services': ['Lawn Cleaning', 'Gardening'],
     };
 
     try {

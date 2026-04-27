@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:app/providers/auth_provider.dart';
+import 'package:app/providers/category_provider.dart';
 import 'package:app/screens/jobs/job_detail_screen.dart';
+import 'package:app/screens/dashboard/notifications_screen.dart';
 
 class ContractorMarketTab extends StatefulWidget {
   const ContractorMarketTab({super.key});
@@ -13,7 +15,7 @@ class ContractorMarketTab extends StatefulWidget {
 }
 
 class _ContractorMarketTabState extends State<ContractorMarketTab> {
-  Future<QuerySnapshot>? _jobsFuture;
+  Future<List<QueryDocumentSnapshot>>? _jobsFuture;
 
   @override
   void initState() {
@@ -28,13 +30,74 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
     if (!mounted) return;
     setState(() {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      final skills = authProvider.skills.isNotEmpty ? authProvider.skills.take(10).toList() : ['General'];
+      final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
       
-      _jobsFuture = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default')
+      Set<String> parentCategories = {};
+      if (authProvider.skills.isNotEmpty) {
+        for (var skill in authProvider.skills) {
+          for (var entry in categoryProvider.categories.entries) {
+            if (entry.value.contains(skill)) {
+              parentCategories.add(entry.key);
+            }
+          }
+        }
+      }
+
+      if (parentCategories.isEmpty) {
+        parentCategories.add('General');
+      }
+
+      final queryCategories = parentCategories.take(10).toList();
+      
+      final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
+      
+      final publicQuery = db
           .collection('jobs')
           .where('status', isEqualTo: 'open')
-          .where('category', whereIn: skills)
-          .get();
+          .where('category', whereIn: queryCategories);
+
+      final privateQuery = db
+          .collection('jobs')
+          .where('status', isEqualTo: 'open')
+          .where('invitedContractorId', isEqualTo: authProvider.user!.uid);
+
+      _jobsFuture = Future.wait([
+        publicQuery.get(),
+        privateQuery.get(),
+      ]).then((results) {
+        final publicDocs = results[0].docs;
+        final privateDocs = results[1].docs;
+        
+        final List<QueryDocumentSnapshot> validDocs = [];
+        final Map<String, bool> addedIds = {};
+        final now = DateTime.now();
+
+        // Add private ones first to be at the top
+        for (var doc in privateDocs) {
+          final data = doc.data() as Map<String, dynamic>;
+          if (data['expiresAt'] != null) {
+            final expiresAt = (data['expiresAt'] as Timestamp).toDate();
+            if (now.isAfter(expiresAt)) continue; // skip expired
+          }
+          validDocs.add(doc);
+          addedIds[doc.id] = true;
+        }
+
+        // Add public ones
+        for (var doc in publicDocs) {
+          if (addedIds.containsKey(doc.id)) continue;
+          
+          final data = doc.data() as Map<String, dynamic>;
+          // Never show someone else's private job
+          if (data['isPrivate'] == true && data['invitedContractorId'] != authProvider.user!.uid) {
+             continue;
+          }
+          
+          validDocs.add(doc);
+        }
+
+        return validDocs;
+      });
     });
   }
 
@@ -47,6 +110,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
+    final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
 
     return Scaffold(
       backgroundColor: Colors.transparent, // Keeps the underlying tab background
@@ -68,6 +132,28 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                 ),
                 Row(
                   children: [
+                    StreamBuilder<QuerySnapshot>(
+                      stream: db
+                          .collection('users')
+                          .doc(authProvider.user?.uid)
+                          .collection('notifications')
+                          .where('read', isEqualTo: false)
+                          .snapshots(),
+                      builder: (context, snapshot) {
+                        int unreadCount = snapshot.hasData ? snapshot.data!.docs.length : 0;
+                        return Badge(
+                          isLabelVisible: unreadCount > 0,
+                          label: Text('$unreadCount'),
+                          child: IconButton(
+                            icon: const Icon(Icons.notifications_outlined),
+                            onPressed: () {
+                              Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 8),
                     const Text('Available Now'),
                     Switch(
                       value: authProvider.isAvailable,
@@ -86,7 +172,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
               onRefresh: () async {
                 _fetchJobs();
               },
-              child: FutureBuilder<QuerySnapshot>(
+              child: FutureBuilder<List<QueryDocumentSnapshot>>(
                 future: _jobsFuture,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
@@ -96,7 +182,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                     return Center(child: Text('Error: \${snapshot.error}'));
                   }
                   
-                  final docs = snapshot.data?.docs ?? [];
+                  final docs = snapshot.data ?? [];
                   if (docs.isEmpty) {
                     return ListView(
                       children: [
@@ -136,7 +222,13 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                         child: Card(
                           margin: const EdgeInsets.only(bottom: 12),
                           elevation: 2,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          color: data['isPrivate'] == true ? Colors.amber.shade50 : null,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: data['isPrivate'] == true 
+                                ? BorderSide(color: Colors.amber.shade300, width: 1.5)
+                                : BorderSide.none,
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.all(16.0),
                             child: Column(
@@ -145,6 +237,10 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
+                                    if (data['isPrivate'] == true) ...[
+                                       Icon(Icons.star, color: Colors.amber.shade600, size: 20),
+                                       const SizedBox(width: 6),
+                                    ],
                                     Expanded(
                                       child: Text(
                                         data['title'] ?? 'Untitled Job',

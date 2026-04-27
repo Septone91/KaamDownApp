@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-
+import 'package:app/screens/auth/terms_of_service_screen.dart';
+import 'package:app/screens/auth/privacy_policy_screen.dart';
 class LegalAgreementsScreen extends StatefulWidget {
   final VoidCallback onAccepted;
 
@@ -43,7 +44,7 @@ class _LegalAgreementsScreenState extends State<LegalAgreementsScreen> {
                 onChanged: (val) =>
                     setState(() => _agreedToTerms = val ?? false),
                 onLinkTap: () {
-                  // Show TOS modal or webview
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const TermsOfServiceScreen()));
                 },
               ),
               const SizedBox(height: 16),
@@ -55,7 +56,7 @@ class _LegalAgreementsScreenState extends State<LegalAgreementsScreen> {
                 onChanged: (val) =>
                     setState(() => _agreedToPrivacy = val ?? false),
                 onLinkTap: () {
-                  // Show Privacy Policy modal or webview
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()));
                 },
               ),
               const SizedBox(height: 40),

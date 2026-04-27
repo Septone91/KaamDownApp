@@ -1,8 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:provider/provider.dart';
+import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/jobs/create_job_post_screen.dart';
+import 'package:app/screens/dashboard/helper_detail_screen.dart';
+import 'package:app/screens/jobs/job_review_screen.dart';
+import 'package:intl/intl.dart';
 
 class JobDetailScreen extends StatelessWidget {
   final String jobId;
@@ -12,6 +18,8 @@ class JobDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
+    final authProvider = Provider.of<AuthProvider>(context);
+    final String uid = authProvider.user?.uid ?? '';
 
     return Scaffold(
       appBar: AppBar(
@@ -64,9 +72,22 @@ class JobDetailScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Text(
-                            data['title'] ?? 'Untitled Job',
-                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                data['title'] ?? 'Untitled Job',
+                                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                              ),
+                              if (data['createdAt'] != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4.0),
+                                  child: Text(
+                                    'Posted ${DateFormat('MMM d, yyyy').format((data['createdAt'] as Timestamp).toDate())}',
+                                    style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         IconButton(
@@ -98,6 +119,72 @@ class JobDetailScreen extends StatelessWidget {
                         style: TextStyle(color: Colors.blue.shade800, fontWeight: FontWeight.bold),
                       ),
                     ),
+                    if (data['isPrivate'] == true && data['invitedContractorId'] != null) ...[
+                      const SizedBox(height: 16),
+                      if (uid == data['clientId'])
+                        InkWell(
+                        onTap: () async {
+                          final userDoc = await FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default')
+                              .collection('users')
+                              .doc(data['invitedContractorId'])
+                              .get();
+                          if (userDoc.exists && context.mounted) {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => HelperDetailScreen(
+                                  helperId: userDoc.id,
+                                  helperData: userDoc.data() as Map<String, dynamic>,
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.amber.shade200),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.person, color: Colors.amber.shade700),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  "Private Job for ${data['invitedContractorName'] ?? 'Contractor'}",
+                                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.amber.shade900),
+                                ),
+                              ),
+                              Icon(Icons.arrow_forward_ios, size: 14, color: Colors.amber.shade700),
+                            ],
+                          ),
+                        ),
+                      )
+                      else if (uid == data['invitedContractorId'])
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.amber.shade200),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.star, color: Colors.amber.shade700),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  "✨ You have been exclusively invited to this Job!",
+                                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.amber.shade900),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                     if (subcategories.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Wrap(
@@ -117,6 +204,47 @@ class JobDetailScreen extends StatelessWidget {
                     const SizedBox(height: 16),
                     _buildDetailRow(Icons.attach_money, 'Budget', data['budgetType'] == 'Quote Needed' ? 'Quote Needed' : "${data['budgetAmount'] ?? 0} (${data['budgetType'] ?? ''})"),
                     const SizedBox(height: 32),
+                    if (data['status'] == 'active' && (uid == data['clientId'] || uid == data['assignedContractorId'])) ...[
+                      const Text('Contact Information', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      FutureBuilder<DocumentSnapshot>(
+                        future: db.collection('users').doc(uid == data['clientId'] ? data['assignedContractorId'] : data['clientId']).get(),
+                        builder: (context, userSnap) {
+                          if (userSnap.connectionState == ConnectionState.waiting) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8.0),
+                              child: LinearProgressIndicator(),
+                            );
+                          }
+                          if (!userSnap.hasData || !userSnap.data!.exists) {
+                            return const Text('Could not load user contact info.');
+                          }
+                          final userData = userSnap.data!.data() as Map<String, dynamic>;
+                          final fbUrl = (userData['facebookUrl'] ?? '').toString();
+                          final name = userData['name'] ?? 'User';
+                          
+                          if (fbUrl.isEmpty) {
+                            return _buildDetailRow(Icons.facebook, '$name\'s Facebook Profile', 'No Facebook URL provided');
+                          }
+                          
+                          return InkWell(
+                            onTap: () async {
+                              final Uri url = Uri.parse(fbUrl.startsWith('http') ? fbUrl : 'https://$fbUrl');
+                              if (await canLaunchUrl(url)) {
+                                await launchUrl(url, mode: LaunchMode.externalApplication);
+                              }
+                            },
+                            child: _buildDetailRow(
+                              Icons.facebook, 
+                              '$name\'s Facebook Profile', 
+                              fbUrl,
+                              valueColor: Colors.blueAccent,
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 32),
+                    ],
                     const Text('Description', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     Text(
@@ -126,6 +254,87 @@ class JobDetailScreen extends StatelessWidget {
                   ]),
                 ),
               ),
+              if (data['isPrivate'] == true && uid == data['invitedContractorId'] && data['status'] == 'open')
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ElevatedButton(
+                          onPressed: () async {
+                            await db.collection('jobs').doc(jobId).update({
+                              'status': 'active',
+                              'assignedContractorId': uid,
+                            });
+                            if (context.mounted) Navigator.pop(context);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.green,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.fromHeight(50),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const Text('Accept Job', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton(
+                          onPressed: () async {
+                            await db.collection('jobs').doc(jobId).update({
+                              'status': 'denied',
+                            });
+                            if (context.mounted) Navigator.pop(context);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.red,
+                            side: const BorderSide(color: Colors.red),
+                            minimumSize: const Size.fromHeight(50),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const Text('Reject Job', style: TextStyle(fontSize: 16)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (data['status'] == 'active' && (uid == data['clientId'] || uid == data['assignedContractorId']))
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: Column(
+                        children: [
+                          _buildReviewAction(context, data, uid, jobId),
+                        if (data['clientReviewStatus'] != 'completed' && data['contractorReviewStatus'] != 'completed') ...[
+                          const SizedBox(height: 16),
+                          OutlinedButton(
+                            onPressed: () async {
+                              await db.collection('jobs').doc(jobId).update({
+                                'status': 'open',
+                                'assignedContractorId': FieldValue.delete(),
+                              });
+                            },
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.red,
+                              side: const BorderSide(color: Colors.red),
+                              minimumSize: const Size.fromHeight(56),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            ),
+                            child: const Text('Cancel Agreement', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          ),
+                        ],
+                      ],
+                      ),
+                    ),
+                  ),
+                if (data['status'] == 'open' && data['isPrivate'] != true)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: uid == data['clientId'] 
+                          ? _buildApplicationsList(context, db, jobId)
+                          : _buildApplyButton(context, db, uid, jobId, data),
+                    ),
+                  ),
             ],
           );
         },
@@ -133,7 +342,7 @@ class JobDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDetailRow(IconData icon, String title, String value) {
+  Widget _buildDetailRow(IconData icon, String title, String value, {Color? valueColor}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -145,11 +354,248 @@ class JobDetailScreen extends StatelessWidget {
             children: [
               Text(title, style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
               const SizedBox(height: 4),
-              Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+              Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: valueColor ?? Colors.black87)),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildReviewAction(BuildContext context, Map<String, dynamic> data, String uid, String jobId) {
+    bool isClient = uid == data['clientId'];
+    String reviewStatusField = isClient ? 'clientReviewStatus' : 'contractorReviewStatus';
+    bool hasSubmittedReview = data[reviewStatusField] == 'completed';
+
+    if (hasSubmittedReview) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade300),
+        ),
+        child: const Center(
+          child: Text(
+            'Awaiting Other Party\'s Review',
+            style: TextStyle(fontSize: 16, color: Colors.grey, fontWeight: FontWeight.bold),
+          ),
+        ),
+      );
+    } else {
+      return ElevatedButton(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => JobReviewScreen(
+                jobId: jobId,
+                jobData: data,
+                isClient: isClient,
+              ),
+            ),
+          );
+        },
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.green,
+          foregroundColor: Colors.white,
+          minimumSize: const Size.fromHeight(56),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          elevation: 2,
+        ),
+        child: const Text('Job Complete', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      );
+    }
+  }
+
+  Widget _buildApplicationsList(BuildContext context, FirebaseFirestore db, String jobId) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Applicants', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 12),
+        StreamBuilder<QuerySnapshot>(
+          stream: db.collection('jobs').doc(jobId).collection('applications').orderBy('appliedAt', descending: true).snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+              return Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: const Center(
+                  child: Text('No applicants yet.', style: TextStyle(color: Colors.grey)),
+                ),
+              );
+            }
+            return ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: snapshot.data!.docs.length,
+              itemBuilder: (context, index) {
+                final appDoc = snapshot.data!.docs[index];
+                final appData = appDoc.data() as Map<String, dynamic>;
+                final contractorId = appData['contractorId'];
+
+                return FutureBuilder<DocumentSnapshot>(
+                  future: db.collection('users').doc(contractorId).get(),
+                  builder: (context, userSnapshot) {
+                    if (userSnapshot.connectionState == ConnectionState.waiting) {
+                      return const Card(
+                        margin: EdgeInsets.only(bottom: 12),
+                        child: ListTile(title: Text('Loading applicant...')),
+                      );
+                    }
+                    if (!userSnapshot.hasData || !userSnapshot.data!.exists) {
+                      return const SizedBox.shrink();
+                    }
+
+                    final userData = userSnapshot.data!.data() as Map<String, dynamic>;
+                    final contractorName = userData['name'] ?? appData['contractorName'] ?? 'Contractor';
+                    final averageRating = (userData['averageRating'] as num?)?.toDouble() ?? 0.0;
+                    final reviewCount = (userData['reviewCount'] as num?)?.toInt() ?? 0;
+
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 1,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        leading: CircleAvatar(
+                          backgroundColor: Colors.blue.shade100,
+                          child: Icon(Icons.person, color: Colors.blue.shade700),
+                        ),
+                        title: Row(
+                          children: [
+                            Text(contractorName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                            const SizedBox(width: 8),
+                            Icon(Icons.star, size: 16, color: Colors.amber.shade600),
+                            const SizedBox(width: 4),
+                            Text(
+                              reviewCount > 0 
+                                  ? '${averageRating.toStringAsFixed(1)} ($reviewCount)' 
+                                  : 'New',
+                              style: TextStyle(fontSize: 14, color: Colors.grey.shade700, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                        subtitle: Text('Applied ${appData['appliedAt'] != null ? DateFormat('MMM d').format((appData['appliedAt'] as Timestamp).toDate()) : ''}'),
+                    trailing: ElevatedButton(
+                      onPressed: () async {
+                        // Accept applicant
+                        await db.collection('jobs').doc(jobId).update({
+                          'status': 'active',
+                          'assignedContractorId': appData['contractorId'],
+                        });
+                        // Create notification for accepted contractor
+                        await db.collection('users').doc(appData['contractorId']).collection('notifications').add({
+                          'title': 'Application Accepted!',
+                          'message': 'You have been accepted for a job.',
+                          'type': 'job_accepted',
+                          'jobId': jobId,
+                          'read': false,
+                          'createdAt': FieldValue.serverTimestamp(),
+                        });
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.green,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      child: const Text('Accept'),
+                    ),
+                    onTap: () async {
+                      // Navigate to contractor profile
+                      final userDoc = await db.collection('users').doc(appData['contractorId']).get();
+                      if (userDoc.exists && context.mounted) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => HelperDetailScreen(
+                              helperId: userDoc.id,
+                              helperData: userDoc.data() as Map<String, dynamic>,
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                );
+                  },
+                );
+              },
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildApplyButton(BuildContext context, FirebaseFirestore db, String uid, String jobId, Map<String, dynamic> jobData) {
+    return StreamBuilder<DocumentSnapshot>(
+      stream: db.collection('jobs').doc(jobId).collection('applications').doc(uid).snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final hasApplied = snapshot.hasData && snapshot.data!.exists;
+
+        if (hasApplied) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            decoration: BoxDecoration(
+              color: Colors.green.shade50,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.green.shade200),
+            ),
+            child: const Center(
+              child: Text(
+                '✓ You have applied for this job',
+                style: TextStyle(fontSize: 18, color: Colors.green, fontWeight: FontWeight.bold),
+              ),
+            ),
+          );
+        }
+
+        return ElevatedButton(
+          onPressed: () async {
+            final authProvider = Provider.of<AuthProvider>(context, listen: false);
+            final contractorName = authProvider.user?.displayName ?? 'Contractor';
+            
+            // Write to applications subcollection
+            await db.collection('jobs').doc(jobId).collection('applications').doc(uid).set({
+              'contractorId': uid,
+              'contractorName': contractorName,
+              'status': 'pending',
+              'appliedAt': FieldValue.serverTimestamp(),
+            });
+
+            // Notify Client
+            await db.collection('users').doc(jobData['clientId']).collection('notifications').add({
+              'title': 'New Applicant',
+              'message': '$contractorName applied to your job: ${jobData['title'] ?? 'Untitled'}',
+              'type': 'new_application',
+              'jobId': jobId,
+              'read': false,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.blueAccent,
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(56),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            elevation: 2,
+          ),
+          child: const Text('Apply for Job', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        );
+      },
     );
   }
 }

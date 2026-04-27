@@ -18,12 +18,16 @@ class AuthProvider extends ChangeNotifier {
   String? _city;
   String? _state;
   String? _zip;
+  String? _profileImageUrl;
 
   bool _helperProfileCompleted = false;
   String? _bio;
   List<String> _skills = [];
   List<String> _portfolioUrls = [];
   bool _isAvailable = false;
+  
+  double _averageRating = 0.0;
+  int _reviewCount = 0;
 
   User? get user => _user;
   String? get userRole => _userRole;
@@ -33,12 +37,16 @@ class AuthProvider extends ChangeNotifier {
   String? get city => _city;
   String? get state => _state;
   String? get zip => _zip;
+  String? get profileImageUrl => _profileImageUrl;
 
   bool get helperProfileCompleted => _helperProfileCompleted;
   String? get bio => _bio;
   List<String> get skills => _skills;
   List<String> get portfolioUrls => _portfolioUrls;
   bool get isAvailable => _isAvailable;
+
+  double get averageRating => _averageRating;
+  int get reviewCount => _reviewCount;
 
   AuthProvider() {
     _auth.authStateChanges().listen(_onAuthStateChanged);
@@ -66,12 +74,15 @@ class AuthProvider extends ChangeNotifier {
           _city = data['city'] as String?;
           _state = data['state'] as String?;
           _zip = data['zip'] as String?;
+          _profileImageUrl = data['profileImageUrl'] as String?;
 
           _helperProfileCompleted = data['helperProfileCompleted'] ?? false;
           _bio = data['bio'] as String?;
           _skills = List<String>.from(data['skills'] ?? []);
           _portfolioUrls = List<String>.from(data['portfolioUrls'] ?? []);
           _isAvailable = data['isAvailable'] ?? false;
+          _averageRating = (data['averageRating'] as num?)?.toDouble() ?? 0.0;
+          _reviewCount = (data['reviewCount'] as num?)?.toInt() ?? 0;
         }
       }
     } catch (e) {
@@ -170,6 +181,49 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> updateName(String name) async {
+    if (_user == null) return;
+    try {
+      await _firestore.collection('users').doc(_user!.uid).update({
+        'name': name,
+      });
+      _name = name;
+      notifyListeners();
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> updateLocation(String city, String state, String zip) async {
+    if (_user == null) return;
+    try {
+      await _firestore.collection('users').doc(_user!.uid).update({
+        'city': city,
+        'state': state,
+        'zip': zip,
+      });
+      _city = city;
+      _state = state;
+      _zip = zip;
+      notifyListeners();
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> updateProfileImage(String imageUrl) async {
+    if (_user == null) return;
+    try {
+      await _firestore.collection('users').doc(_user!.uid).update({
+        'profileImageUrl': imageUrl,
+      });
+      _profileImageUrl = imageUrl;
+      notifyListeners();
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
   Future<void> updateHelperProfileDetails({
     required String bio,
     required List<String> skills,
@@ -211,6 +265,8 @@ class AuthProvider extends ChangeNotifier {
               'state': _state,
               'bio': _bio,
               'skills': _skills,
+              'averageRating': _averageRating,
+              'reviewCount': _reviewCount,
               'timestamp': FieldValue.serverTimestamp(),
             });
       } else {

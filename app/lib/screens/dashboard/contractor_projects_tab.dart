@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:provider/provider.dart';
+import 'package:app/providers/auth_provider.dart';
+import 'package:app/screens/jobs/job_detail_screen.dart';
 
 class ContractorProjectsTab extends StatefulWidget {
   const ContractorProjectsTab({super.key});
@@ -12,10 +17,34 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+    final String uid = authProvider.user?.uid ?? '';
+
+    // We build the query dynamically because the field we filter on changes
+    // based on whether they are just invited/applied or actually assigned.
+    Query query = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default').collection('jobs');
+    
+    if (_selectedSegment == 0) {
+      // Applied / Invited
+      query = query
+          .where('invitedContractorId', isEqualTo: uid)
+          .where('status', isEqualTo: 'open');
+    } else if (_selectedSegment == 1) {
+      // Active
+      query = query
+          .where('assignedContractorId', isEqualTo: uid)
+          .where('status', isEqualTo: 'active');
+    } else if (_selectedSegment == 2) {
+      // History
+      query = query
+          .where('assignedContractorId', isEqualTo: uid)
+          .where('status', isEqualTo: 'complete');
+    }
+
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
           child: Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
@@ -24,7 +53,7 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
             ),
             child: Row(
               children: [
-                _buildSegment(0, 'Applied'),
+                _buildSegment(0, 'Invited / Applied'),
                 _buildSegment(1, 'Active'),
                 _buildSegment(2, 'History'),
               ],
@@ -32,30 +61,113 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
           ),
         ),
         Expanded(
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.inbox_outlined,
-                  size: 64,
-                  color: Colors.grey.shade400,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  _selectedSegment == 0
-                      ? 'No pending applications'
-                      : _selectedSegment == 1
-                      ? 'No active jobs'
-                      : 'No past jobs',
-                  style: TextStyle(fontSize: 18, color: Colors.grey.shade600),
-                ),
-              ],
-            ),
+          child: StreamBuilder<QuerySnapshot>(
+            stream: query.snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return Center(child: Text('Error: ${snapshot.error}'));
+              }
+              final docs = snapshot.data?.docs ?? [];
+              if (docs.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.inbox_outlined, size: 64, color: Colors.grey.shade400),
+                      const SizedBox(height: 16),
+                      Text(
+                        _selectedSegment == 0
+                            ? 'No pending invitations'
+                            : _selectedSegment == 1
+                                ? 'No active jobs'
+                                : 'No past jobs',
+                        style: TextStyle(fontSize: 18, color: Colors.grey.shade600),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                itemCount: docs.length,
+                itemBuilder: (context, index) {
+                  final data = docs[index].data() as Map<String, dynamic>;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => JobDetailScreen(jobId: docs[index].id),
+                        ),
+                      );
+                    },
+                    child: Card(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      elevation: 2,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    data['title'] ?? 'Untitled Job',
+                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: _getStatusColor(data['status']).withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    (data['status'] as String? ?? 'open').toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: _getStatusColor(data['status']),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(data['category'] ?? 'General', style: TextStyle(color: Colors.grey.shade700)),
+                            const SizedBox(height: 4),
+                            Text(
+                              "${data['city'] ?? ''}, ${data['state'] ?? ''}", 
+                              style: TextStyle(color: Colors.grey.shade500, fontSize: 13)
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
           ),
         ),
       ],
     );
+  }
+
+  Color _getStatusColor(String? status) {
+    if (status == 'active') return Colors.blue;
+    if (status == 'complete') return Colors.green;
+    if (status == 'denied') return Colors.red;
+    return Colors.orange; // open
   }
 
   Widget _buildSegment(int index, String title) {
@@ -69,13 +181,7 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
             color: isSelected ? Colors.white : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
+                ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2))]
                 : [],
           ),
           child: Text(
@@ -83,9 +189,8 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              color: isSelected
-                  ? Theme.of(context).primaryColor
-                  : Colors.grey.shade600,
+              color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade600,
+              fontSize: 13,
             ),
           ),
         ),

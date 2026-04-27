@@ -28,9 +28,9 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
     final authProvider = Provider.of<AuthProvider>(context);
     final String uid = authProvider.user?.uid ?? '';
 
-    String statusFilter = 'open';
-    if (_selectedSegment == 1) statusFilter = 'active';
-    if (_selectedSegment == 2) statusFilter = 'complete';
+    List<String> statusFilters = ['open', 'denied'];
+    if (_selectedSegment == 1) statusFilters = ['active'];
+    if (_selectedSegment == 2) statusFilters = ['complete'];
 
     return Column(
       children: [
@@ -80,7 +80,7 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
             stream: FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default')
                 .collection('jobs')
                 .where('clientId', isEqualTo: uid)
-                .where('status', isEqualTo: statusFilter)
+                .where('status', whereIn: statusFilters)
                 .snapshots(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
@@ -158,6 +158,26 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
                                     ),
                                   ),
                                 ),
+                                if (data['status'] == 'denied') ...[
+                                  const SizedBox(width: 8),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(20),
+                                    onTap: () async {
+                                      await FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default')
+                                          .collection('jobs')
+                                          .doc(docs[index].id)
+                                          .update({'status': 'archived'});
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: Colors.grey.shade100,
+                                      ),
+                                      child: const Icon(Icons.close, size: 16, color: Colors.grey),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                             const SizedBox(height: 8),
@@ -182,6 +202,7 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
   }
 
   Color _getStatusColor(String? status) {
+    if (status == 'denied') return Colors.red;
     if (status == 'active') return Colors.blue;
     if (status == 'complete') return Colors.green;
     return Colors.orange; // open

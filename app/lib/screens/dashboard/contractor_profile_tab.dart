@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/providers/category_provider.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:app/screens/dashboard/user_reviews_screen.dart';
+import 'package:app/screens/dashboard/privacy_security_screen.dart';
+import 'package:app/screens/dashboard/help_support_screen.dart';
 
 class ContractorProfileTab extends StatefulWidget {
   const ContractorProfileTab({super.key});
@@ -23,52 +27,169 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
     return names[0][0].toUpperCase();
   }
 
+  Future<void> _pickProfileImage() async {
+    try {
+      final picker = ImagePicker();
+      final pickedFile = await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
+      if (pickedFile != null) {
+        if (!mounted) return;
+        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+        await authProvider.updateProfileImage(pickedFile.path);
+      }
+    } catch (e) {
+      debugPrint("Error picking image: $e");
+    }
+  }
+
+  void _editName(BuildContext context, String currentName) {
+    final controller = TextEditingController(text: currentName);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Name'),
+        content: TextField(
+          controller: controller,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'Enter your name'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+              final newName = controller.text.trim();
+              if (newName.isNotEmpty) {
+                final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                await authProvider.updateName(newName);
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _editLocation(BuildContext context, String currentCity, String currentState, String currentZip) {
+    final cityController = TextEditingController(text: currentCity);
+    final stateController = TextEditingController(text: currentState);
+    final zipController = TextEditingController(text: currentZip);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Location'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: cityController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'City'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: stateController,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(labelText: 'State (e.g. CA)'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: zipController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'ZIP Code'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+              final city = cityController.text.trim();
+              final state = stateController.text.trim();
+              final zip = zipController.text.trim();
+              if (city.isNotEmpty && state.isNotEmpty && zip.isNotEmpty) {
+                final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                await authProvider.updateLocation(city, state, zip);
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _addSkill(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
     
-    final existingSkills = authProvider.skills;
-    final allCategories = categoryProvider.categories.keys.toList();
-    final availableCategories = allCategories.where((c) => !existingSkills.contains(c)).toList();
-
-    if (availableCategories.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You have added all available skills.')));
-      return;
-    }
-
+    List<String> selectedSkills = List.from(authProvider.skills);
+    
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Add Skill', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const Divider(),
-              Expanded(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: availableCategories.length,
-                  itemBuilder: (ctx, i) {
-                    return ListTile(
-                      title: Text(availableCategories[i]),
-                      onTap: () {
-                        final newSkills = List<String>.from(existingSkills)..add(availableCategories[i]);
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setModalState) {
+            return Container(
+              height: MediaQuery.of(context).size.height * 0.75,
+              padding: const EdgeInsets.symmetric(vertical: 16.0),
+              child: Column(
+                children: [
+                  const Text('Manage Skills', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const Divider(),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: categoryProvider.categories.entries.map((category) {
+                          return ExpansionTile(
+                            title: Text(
+                              category.key,
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            children: category.value.map((skill) {
+                              return CheckboxListTile(
+                                title: Text(skill),
+                                value: selectedSkills.contains(skill),
+                                onChanged: (bool? checked) {
+                                  setModalState(() {
+                                    if (checked == true) {
+                                      selectedSkills.add(skill);
+                                    } else {
+                                      selectedSkills.remove(skill);
+                                    }
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                      onPressed: () {
                         authProvider.updateHelperProfileDetails(
                           bio: authProvider.bio ?? '',
-                          skills: newSkills,
+                          skills: selectedSkills,
                           portfolioUrls: authProvider.portfolioUrls,
                         );
                         Navigator.pop(ctx);
                       },
-                    );
-                  },
-                ),
+                      child: const Text('Save Tools', style: TextStyle(fontSize: 16)),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          }
         );
       },
     );
@@ -130,6 +251,7 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
     final userInitials = _getInitials(authProvider.name);
     final userLocation = '${authProvider.city ?? ''}, ${authProvider.state ?? ''} ${authProvider.zip ?? ''}'.trim();
     final userEmail = authProvider.user?.email ?? '';
+    final profileImageUrl = authProvider.profileImageUrl;
 
     final bio = authProvider.bio ?? 'Bio not provided.';
     final skills = authProvider.skills;
@@ -148,28 +270,31 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
                   CircleAvatar(
                     radius: 60,
                     backgroundColor: Colors.grey.shade200,
-                    child: Text(
-                      userInitials,
-                      style: TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).primaryColor,
-                      ),
-                    ),
+                    backgroundImage: profileImageUrl != null ? FileImage(File(profileImageUrl)) : null,
+                    child: profileImageUrl == null
+                        ? Text(
+                            userInitials,
+                            style: TextStyle(
+                              fontSize: 36,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).primaryColor,
+                            ),
+                          )
+                        : null,
                   ),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 3),
-                    ),
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.edit,
-                        color: Colors.white,
-                        size: 20,
+                  GestureDetector(
+                    onTap: _pickProfileImage,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white, width: 2),
                       ),
-                      onPressed: () {},
+                      child: const Text(
+                        'EDIT',
+                        style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
                 ],
@@ -177,26 +302,85 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
             ),
             const SizedBox(height: 16),
             Center(
-              child: Text(
-                userName,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
+              child: GestureDetector(
+                onTap: () => _editName(context, authProvider.name ?? ''),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      userName,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.edit, size: 16, color: Colors.grey.shade400),
+                  ],
                 ),
               ),
             ),
             const SizedBox(height: 8),
             Center(
-              child: Text(
-                userLocation,
-                style: TextStyle(fontSize: 16, color: Colors.grey.shade600),
+              child: GestureDetector(
+                onTap: () => _editLocation(context, authProvider.city ?? '', authProvider.state ?? '', authProvider.zip ?? ''),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      userLocation,
+                      style: TextStyle(fontSize: 16, color: Colors.grey.shade600),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.edit, size: 14, color: Colors.grey.shade400),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 4),
             Center(
-              child: Text(
-                userEmail,
-                style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
+              child: GestureDetector(
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Email cannot be changed at this time.')));
+                },
+                child: Text(
+                  userEmail,
+                  style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Center(
+              child: InkWell(
+                onTap: () {
+                  if (authProvider.user != null) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => UserReviewsScreen(
+                          userId: authProvider.user!.uid,
+                          userName: authProvider.name ?? 'Helper',
+                        ),
+                      ),
+                    );
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.star, color: Colors.amber, size: 20),
+                      const SizedBox(width: 4),
+                      Text(
+                        authProvider.reviewCount > 0 
+                            ? '${authProvider.averageRating.toStringAsFixed(1)} (${authProvider.reviewCount} reviews)'
+                            : 'No reviews yet',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 32),
@@ -257,6 +441,42 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
                   );
                 },
               ),
+            const SizedBox(height: 32),
+            const Divider(),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.security, color: Colors.grey.shade700),
+              ),
+              title: const Text('Privacy & Security', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()));
+              },
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.help_outline, color: Colors.grey.shade700),
+              ),
+              title: const Text('Help & Support', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpSupportScreen()));
+              },
+            ),
             const SizedBox(height: 32),
           ],
         ),

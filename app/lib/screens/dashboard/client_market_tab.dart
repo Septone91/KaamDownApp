@@ -2,8 +2,10 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
-import 'package:app/providers/category_provider.dart';
 import 'package:app/screens/dashboard/helper_detail_screen.dart';
+import 'package:app/screens/dashboard/notifications_screen.dart';
+import 'package:app/providers/auth_provider.dart';
+import 'package:app/providers/category_provider.dart';
 
 class ClientMarketTab extends StatefulWidget {
   const ClientMarketTab({super.key});
@@ -15,6 +17,13 @@ class ClientMarketTab extends StatefulWidget {
 class _ClientMarketTabState extends State<ClientMarketTab> {
   Future<QuerySnapshot>? _helpersFuture;
   final List<String> _selectedFilters = [];
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -31,9 +40,38 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
         'available_contractors',
       );
 
-      if (_selectedFilters.isNotEmpty) {
-        final queryFilters = _selectedFilters.take(10).toList();
-        query = query.where('skills', arrayContainsAny: queryFilters);
+      final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
+      
+      List<String> queryFilters = List.from(_selectedFilters);
+      String searchText = _searchController.text.trim().toLowerCase();
+      
+      bool hasSearchButNoMatch = false;
+
+      if (searchText.isNotEmpty) {
+        for (var entry in categoryProvider.categories.entries) {
+          bool categoryMatches = entry.key.toLowerCase().contains(searchText);
+          for (var skill in entry.value) {
+            if (categoryMatches || skill.toLowerCase().contains(searchText)) {
+              if (!queryFilters.contains(skill)) {
+                queryFilters.add(skill);
+              }
+            }
+          }
+        }
+        
+        // If there is search text but it matched nothing in categories/skills
+        if (queryFilters.isEmpty && _selectedFilters.isEmpty) {
+          hasSearchButNoMatch = true;
+        }
+      }
+
+      if (hasSearchButNoMatch) {
+         queryFilters = ['__NO_MATCH_FOUND__'];
+      }
+
+      if (queryFilters.isNotEmpty) {
+        final limitedFilters = queryFilters.take(10).toList();
+        query = query.where('skills', arrayContainsAny: limitedFilters);
       }
 
       _helpersFuture = query.get();
@@ -155,14 +193,26 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+    final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
+
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.all(16.0),
           child: TextField(
+            controller: _searchController,
+            onSubmitted: (_) => _fetchHelpers(),
             decoration: InputDecoration(
               hintText: 'Search for skills (e.g. plumbing, yard work)',
               prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.clear),
+                onPressed: () {
+                  _searchController.clear();
+                  _fetchHelpers();
+                },
+              ),
               filled: true,
               fillColor: Colors.white,
               border: OutlineInputBorder(
@@ -185,14 +235,40 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                 'Available Helpers',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-              Badge(
-                isLabelVisible: _selectedFilters.isNotEmpty,
-                label: Text('${_selectedFilters.length}'),
-                child: TextButton.icon(
-                  onPressed: _showFilterSheet,
-                  icon: const Icon(Icons.filter_list),
-                  label: const Text('Filter'),
-                ),
+              Row(
+                children: [
+                  StreamBuilder<QuerySnapshot>(
+                    stream: db
+                        .collection('users')
+                        .doc(authProvider.user?.uid)
+                        .collection('notifications')
+                        .where('read', isEqualTo: false)
+                        .snapshots(),
+                    builder: (context, snapshot) {
+                      int unreadCount = snapshot.hasData ? snapshot.data!.docs.length : 0;
+                      return Badge(
+                        isLabelVisible: unreadCount > 0,
+                        label: Text('$unreadCount'),
+                        child: IconButton(
+                          icon: const Icon(Icons.notifications_outlined),
+                          onPressed: () {
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  Badge(
+                    isLabelVisible: _selectedFilters.isNotEmpty,
+                    label: Text('${_selectedFilters.length}'),
+                    child: TextButton.icon(
+                      onPressed: _showFilterSheet,
+                      icon: const Icon(Icons.filter_list),
+                      label: const Text('Filter'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -248,6 +324,9 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                     final location = '$city, $state'.trim();
                     final bio = data['bio'] ?? '';
                     final skills = List<String>.from(data['skills'] ?? []);
+                    
+                    final averageRating = (data['averageRating'] as num?)?.toDouble() ?? 0.0;
+                    final reviewCount = (data['reviewCount'] as num?)?.toInt() ?? 0;
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 16),
@@ -282,12 +361,29 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
-                                      Text(
-                                        location,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          color: Colors.grey.shade600,
-                                        ),
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.star, size: 14, color: Colors.amber),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            reviewCount > 0 
+                                                ? '${averageRating.toStringAsFixed(1)} ($reviewCount)' 
+                                                : 'New',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.grey.shade700,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            location,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: Colors.grey.shade600,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),

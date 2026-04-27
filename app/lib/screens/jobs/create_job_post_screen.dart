@@ -10,8 +10,16 @@ import 'package:image_picker/image_picker.dart';
 class CreateJobPostScreen extends StatefulWidget {
   final String? existingJobId;
   final Map<String, dynamic>? existingJobData;
+  final String? privateContractorId;
+  final String? privateContractorName;
 
-  const CreateJobPostScreen({super.key, this.existingJobId, this.existingJobData});
+  const CreateJobPostScreen({
+    super.key, 
+    this.existingJobId, 
+    this.existingJobData,
+    this.privateContractorId,
+    this.privateContractorName,
+  });
 
   @override
   State<CreateJobPostScreen> createState() => _CreateJobPostScreenState();
@@ -33,6 +41,8 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
   final List<String> _photoPaths = [];
   final List<String> _selectedSubcategories = [];
   bool _isLoading = false;
+  bool _isLoadingSkills = false;
+  List<String>? _contractorSkills;
 
   final List<String> _timingOptions = ['ASAP', 'Within 1 Week', 'Within 1 Month', 'Flexible'];
   final List<String> _budgetOptions = ['Fixed Price', 'Hourly', 'Quote Needed'];
@@ -57,6 +67,28 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
       if (data['subcategories'] != null) {
         _selectedSubcategories.addAll(List<String>.from(data['subcategories']));
       }
+    }
+    if (widget.privateContractorId != null) {
+      _fetchContractorSkills();
+    }
+  }
+
+  Future<void> _fetchContractorSkills() async {
+    setState(() => _isLoadingSkills = true);
+    try {
+      final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
+      final doc = await db.collection('users').doc(widget.privateContractorId).get();
+      if (doc.exists) {
+        final data = doc.data() as Map<String, dynamic>;
+        final skills = List<String>.from(data['skills'] ?? []);
+        setState(() {
+          _contractorSkills = skills;
+        });
+      }
+    } catch (e) {
+      debugPrint("Error fetching contractor skills: $e");
+    } finally {
+      if (mounted) setState(() => _isLoadingSkills = false);
     }
   }
 
@@ -115,7 +147,7 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
           'subcategories': _selectedSubcategories,
         });
       } else {
-        await db.collection('jobs').add({
+        final newJobRef = await db.collection('jobs').add({
           'clientId': authProvider.user!.uid,
           'clientName': authProvider.name ?? 'Valued Client',
           'title': _title,
@@ -130,8 +162,23 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
           'photoUrls': _photoPaths,
           'subcategories': _selectedSubcategories,
           'status': 'open',
+          'isPrivate': widget.privateContractorId != null,
+          if (widget.privateContractorId != null) 'invitedContractorId': widget.privateContractorId,
+          if (widget.privateContractorId != null && widget.privateContractorName != null) 'invitedContractorName': widget.privateContractorName,
+          if (widget.privateContractorId != null) 'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(days: 7))),
           'createdAt': FieldValue.serverTimestamp(),
         });
+
+        if (widget.privateContractorId != null) {
+          await db.collection('users').doc(widget.privateContractorId).collection('notifications').add({
+            'title': 'Private Job Invitation',
+            'message': '${authProvider.name ?? "A client"} has invited you to a private job.',
+            'type': 'private_job_invite',
+            'jobId': newJobRef.id,
+            'read': false,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
       }
 
       setState(() => _isLoading = false);
@@ -150,16 +197,23 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = Provider.of<CategoryProvider>(context).categories.keys.toList();
+    final categoryProvider = Provider.of<CategoryProvider>(context);
+    List<String> categories = categoryProvider.categories.keys.toList();
+
+    if (widget.privateContractorId != null && _contractorSkills != null) {
+      categories = categories.where((cat) {
+        final subCats = categoryProvider.categories[cat] ?? [];
+        return subCats.any((subCat) => _contractorSkills!.contains(subCat));
+      }).toList();
+    }
+
     if (_category != null && !categories.contains(_category)) {
       _category = null; // Prevent mismatched older categories breaking Dropdown
     }
 
-    final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
-
     return Scaffold(
       appBar: AppBar(title: Text(widget.existingJobId != null ? 'Edit Job Post' : 'Create Job Post')),
-      body: _isLoading
+      body: (_isLoading || _isLoadingSkills)
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _formKey,
@@ -168,6 +222,28 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (widget.privateContractorId != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).primaryColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.lock, color: Theme.of(context).primaryColor),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Creating a Private Job Listing for ${widget.privateContractorName ?? "this helper"}.',
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     TextFormField(
                       initialValue: _title,
                       decoration: const InputDecoration(labelText: 'Job Title'),
@@ -190,7 +266,12 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
                       const SizedBox(height: 16),
                       const Text('Required Subcategories', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                       const SizedBox(height: 8),
-                      ...categoryProvider.categories[_category]!.map((String subcategory) {
+                      ...categoryProvider.categories[_category]!.where((subCat) {
+                        if (widget.privateContractorId != null && _contractorSkills != null) {
+                          return _contractorSkills!.contains(subCat);
+                        }
+                        return true;
+                      }).map((String subcategory) {
                         return CheckboxListTile(
                           title: Text(subcategory, style: const TextStyle(fontSize: 14)),
                           value: _selectedSubcategories.contains(subcategory),

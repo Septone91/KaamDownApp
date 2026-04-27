@@ -1,0 +1,157 @@
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:provider/provider.dart';
+import 'package:app/providers/auth_provider.dart';
+import 'package:intl/intl.dart';
+import 'package:app/screens/jobs/job_detail_screen.dart';
+
+class NotificationsScreen extends StatelessWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+    final String uid = authProvider.user?.uid ?? '';
+    final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Notifications'),
+      ),
+      body: uid.isEmpty
+          ? const Center(child: Text('Please log in to see notifications.'))
+          : StreamBuilder<QuerySnapshot>(
+              stream: db
+                  .collection('users')
+                  .doc(uid)
+                  .collection('notifications')
+                  .orderBy('createdAt', descending: true)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(child: Text('Error: ${snapshot.error}'));
+                }
+                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'No notifications yet.',
+                      style: TextStyle(color: Colors.grey, fontSize: 16),
+                    ),
+                  );
+                }
+
+                final docs = snapshot.data!.docs;
+
+                return ListView.builder(
+                  itemCount: docs.length,
+                  itemBuilder: (context, index) {
+                    final doc = docs[index];
+                    final data = doc.data() as Map<String, dynamic>;
+                    final bool isRead = data['read'] == true;
+                    final String title = data['title'] ?? 'Notification';
+                    final String message = data['message'] ?? '';
+                    final Timestamp? createdAt = data['createdAt'] as Timestamp?;
+                      final String? type = data['type'] as String?;
+
+                      Widget buildTypeLabel(String? type) {
+                        if (type == null) return const SizedBox.shrink();
+                        
+                        Color color;
+                        String label;
+                        IconData icon;
+
+                        switch (type) {
+                          case 'job_accepted':
+                            color = Colors.green;
+                            label = 'Job Accepted';
+                            icon = Icons.check_circle;
+                            break;
+                          case 'new_application':
+                            color = Colors.blue;
+                            label = 'New Application';
+                            icon = Icons.person_add;
+                            break;
+                          case 'private_job_invite':
+                            color = Colors.amber.shade700;
+                            label = 'Private Invite';
+                            icon = Icons.star;
+                            break;
+                          default:
+                            return const SizedBox.shrink();
+                        }
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: color.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: color.withOpacity(0.5)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(icon, size: 14, color: color),
+                              const SizedBox(width: 4),
+                              Text(
+                                label,
+                                style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+
+                      return ListTile(
+                        tileColor: isRead ? null : Colors.blue.shade50,
+                        leading: Icon(
+                          isRead ? Icons.notifications_none : Icons.notifications_active,
+                          color: isRead ? Colors.grey : Colors.blue,
+                        ),
+                        title: Text(
+                          title,
+                          style: TextStyle(
+                            fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
+                          ),
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 6),
+                            buildTypeLabel(type),
+                            Text(message),
+                            if (createdAt != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4.0),
+                                child: Text(
+                                  DateFormat('MMM d, h:mm a').format(createdAt.toDate()),
+                                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                ),
+                              ),
+                          ],
+                        ),
+                      onTap: () async {
+                        if (!isRead) {
+                          await doc.reference.update({'read': true});
+                        }
+                        if (data['jobId'] != null && context.mounted) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => JobDetailScreen(jobId: data['jobId']),
+                            ),
+                          );
+                        }
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+    );
+  }
+}

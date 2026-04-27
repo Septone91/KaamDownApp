@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:app/screens/jobs/create_job_post_screen.dart';
+import 'package:app/screens/dashboard/user_reviews_screen.dart';
 
 class HelperDetailScreen extends StatelessWidget {
   final String helperId;
@@ -39,6 +41,9 @@ class HelperDetailScreen extends StatelessWidget {
     final rate = helperData['hourlyRate'] != null ? '\$${helperData['hourlyRate']}/hr' : 'Rate not set';
     final skills = List<String>.from(helperData['skills'] ?? []);
     final List<String> portfolioUrls = helperData['portfolioUrls'] != null ? List<String>.from(helperData['portfolioUrls']) : [];
+    
+    final averageRating = (helperData['averageRating'] as num?)?.toDouble() ?? 0.0;
+    final reviewCount = (helperData['reviewCount'] as num?)?.toInt() ?? 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -79,6 +84,37 @@ class HelperDetailScreen extends StatelessWidget {
                       const SizedBox(height: 4),
                       Row(
                         children: [
+                          InkWell(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => UserReviewsScreen(
+                                    userId: helperId,
+                                    userName: name,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Row(
+                              children: [
+                                const Icon(Icons.star, size: 16, color: Colors.amber),
+                                const SizedBox(width: 4),
+                                Text(
+                                  reviewCount > 0 
+                                      ? '${averageRating.toStringAsFixed(1)} ($reviewCount)' 
+                                      : 'New',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.grey.shade700,
+                                    decoration: TextDecoration.underline,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
                           Icon(Icons.attach_money, size: 16, color: Colors.green.shade600),
                           const SizedBox(width: 4),
                           Text(
@@ -143,8 +179,15 @@ class HelperDetailScreen extends StatelessWidget {
             const SizedBox(height: 48),
             ElevatedButton(
               onPressed: () {
-                // Future Implementation for Hiring / Messaging.
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hire connection initiated.')));
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CreateJobPostScreen(
+                      privateContractorId: helperId,
+                      privateContractorName: name,
+                    ),
+                  ),
+                );
               },
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(50),
