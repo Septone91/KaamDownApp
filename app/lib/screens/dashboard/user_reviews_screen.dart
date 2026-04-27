@@ -69,6 +69,78 @@ class _UserReviewsScreenState extends State<UserReviewsScreen> {
     return sum / averages.length;
   }
 
+  void _showRatingNotes() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return Container(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'About Ratings & Reviews',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Ratings are calculated based on feedback from completed jobs. Each review evaluates several key aspects of the service provided.',
+                style: TextStyle(fontSize: 15, height: 1.5, color: Colors.black87),
+              ),
+              const SizedBox(height: 16),
+              _buildNoteItem(Icons.verified_user, 'Quality', 'Standard of work performed and attention to detail.'),
+              _buildNoteItem(Icons.speed, 'Speed', 'Timeliness and efficiency in completing the task.'),
+              _buildNoteItem(Icons.chat_bubble, 'Communication', 'Clarity, responsiveness, and professional dialogue.'),
+              _buildNoteItem(Icons.star, 'Professionalism', 'Overall conduct, reliability, and attitude.'),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  child: const Text('Got it', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildNoteItem(IconData icon, String title, String description) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: Colors.green),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                Text(description, style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -159,10 +231,17 @@ class _UserReviewsScreenState extends State<UserReviewsScreen> {
                       );
                     }),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Based on $count review${count == 1 ? '' : 's'}',
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+                  InkWell(
+                    onTap: _showRatingNotes,
+                    child: Text(
+                      'Based on $count review${count == 1 ? '' : "s"}',
+                      style: TextStyle(
+                        color: Colors.blue.shade700,
+                        fontSize: 14,
+                        decoration: TextDecoration.underline,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ],
               ),

@@ -8,6 +8,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Privacy Policy'),
+        backgroundColor: Colors.green,
+        foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
@@ -18,13 +20,58 @@ class PrivacyPolicyScreen extends StatelessWidget {
               'Privacy Policy',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             Text(
-              'Last Updated: October 2023\n\nYour privacy is important to us. This privacy policy explains how we collect, use, and share your personal information.\n\n1. Information We Collect\nWe collect information you provide directly to us, such as your name, email address, phone number, and location.\n\n2. How We Use Your Information\nWe use the information we collect to provide, maintain, and improve our services, and to communicate with you.\n\n3. Information Sharing\nWe do not sell your personal information. We may share information with other users (like connecting clients with contractors) to facilitate the service.\n\n4. Data Security\nWe take reasonable measures to help protect information about you from loss, theft, misuse, and unauthorized access.',
-              style: TextStyle(fontSize: 16, height: 1.5, color: Colors.grey.shade800),
+              'Last Updated: April 2026',
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+            ),
+            const SizedBox(height: 32),
+            _buildLegalSection(
+              '1. Introduction',
+              'Kaam Down ("we", "us", or "our") is committed to protecting your privacy. This Privacy Policy explains how your personal information is collected, used, and disclosed by Kaam Down.',
+            ),
+            _buildLegalSection(
+              '2. Information We Collect',
+              'We collect information that you provide directly to us when you create an account, post a job, or apply for a job. This includes your name, email address, phone number, location, and any photos or descriptions you upload.',
+            ),
+            _buildLegalSection(
+              '3. Use of Your Information',
+              'We use the information we collect to connect clients with contractors, facilitate communication, improve our services, and ensure the safety and security of our platform users.',
+            ),
+            _buildLegalSection(
+              '4. Sharing of Information',
+              'We share your information with other users of the platform only as necessary to facilitate the services you request. For example, a client will see a contractor\'s profile when they apply for a job.',
+            ),
+            _buildLegalSection(
+              '5. Data Security',
+              'We implement industry-standard security measures to protect your data. However, no method of transmission over the internet or electronic storage is 100% secure.',
+            ),
+            _buildLegalSection(
+              '6. Your Rights',
+              'You have the right to access, update, or delete your personal information at any time through your account settings or by contacting our support team.',
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildLegalSection(String title, String content) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            content,
+            style: TextStyle(fontSize: 15, height: 1.6, color: Colors.grey.shade800),
+          ),
+        ],
       ),
     );
   }

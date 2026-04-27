@@ -8,6 +8,7 @@ import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/jobs/create_job_post_screen.dart';
 import 'package:app/screens/dashboard/helper_detail_screen.dart';
 import 'package:app/screens/jobs/job_review_screen.dart';
+import 'package:app/screens/dashboard/user_reviews_screen.dart';
 import 'package:intl/intl.dart';
 
 class JobDetailScreen extends StatelessWidget {
@@ -90,6 +91,7 @@ class JobDetailScreen extends StatelessWidget {
                             ],
                           ),
                         ),
+                        if (uid == data['clientId'])
                         IconButton(
                           icon: const Icon(Icons.edit, color: Colors.blueAccent),
                           onPressed: () {
@@ -119,6 +121,92 @@ class JobDetailScreen extends StatelessWidget {
                         style: TextStyle(color: Colors.blue.shade800, fontWeight: FontWeight.bold),
                       ),
                     ),
+                    if (uid != data['clientId']) ...[
+                      const SizedBox(height: 16),
+                      FutureBuilder<DocumentSnapshot>(
+                        future: db.collection('users').doc(data['clientId']).get(),
+                        builder: (context, userSnapshot) {
+                          if (userSnapshot.connectionState == ConnectionState.waiting) {
+                            return Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade50,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.grey.shade200),
+                              ),
+                              child: const Center(child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+                            );
+                          }
+                          if (!userSnapshot.hasData || !userSnapshot.data!.exists) {
+                            return const SizedBox.shrink();
+                          }
+                          final clientData = userSnapshot.data!.data() as Map<String, dynamic>;
+                          final clientName = clientData['displayName'] ?? 'Client';
+                          final clientRating = (clientData['rating'] ?? 0.0) as double;
+                          final clientReviewCount = clientData['reviewCount'] ?? 0;
+
+                          return InkWell(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => UserReviewsScreen(
+                                    userId: data['clientId'],
+                                    userName: clientName,
+                                  ),
+                                ),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade50,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.grey.shade200),
+                              ),
+                              child: Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 20,
+                                    backgroundColor: Colors.blue.shade100,
+                                    backgroundImage: clientData['photoUrl'] != null 
+                                        ? NetworkImage(clientData['photoUrl']) 
+                                        : null,
+                                    child: clientData['photoUrl'] == null 
+                                        ? Icon(Icons.person, color: Colors.blue.shade800) 
+                                        : null,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Posted by $clientName',
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                        ),
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.star, color: Colors.amber, size: 16),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              '${clientRating.toStringAsFixed(1)} ($clientReviewCount reviews)',
+                                              style: TextStyle(color: Colors.grey.shade700, fontSize: 14),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(Icons.chevron_right, color: Colors.grey.shade400),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                     if (data['isPrivate'] == true && data['invitedContractorId'] != null) ...[
                       const SizedBox(height: 16),
                       if (uid == data['clientId'])
