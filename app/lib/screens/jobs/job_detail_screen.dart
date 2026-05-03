@@ -664,6 +664,11 @@ class JobDetailScreen extends StatelessWidget {
               'appliedAt': FieldValue.serverTimestamp(),
             });
 
+            // Update the job document to include this contractor in the applied list
+            await db.collection('jobs').doc(jobId).update({
+              'appliedContractorIds': FieldValue.arrayUnion([uid])
+            });
+
             // Notify Client
             await db.collection('users').doc(jobData['clientId']).collection('notifications').add({
               'title': 'New Applicant',

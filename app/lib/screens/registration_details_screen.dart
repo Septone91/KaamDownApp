@@ -105,7 +105,7 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(e.toString())));
+        ).showSnackBar(SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))));
       }
     }
   }

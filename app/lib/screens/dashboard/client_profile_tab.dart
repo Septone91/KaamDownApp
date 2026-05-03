@@ -108,10 +108,24 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
               final state = stateController.text.trim();
               final zip = zipController.text.trim();
               if (city.isNotEmpty && state.isNotEmpty && zip.isNotEmpty) {
-                final authProvider = Provider.of<AuthProvider>(context, listen: false);
-                await authProvider.updateLocation(city, state, zip);
+                try {
+                  final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                  await authProvider.updateLocation(city, state, zip);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                } catch (e) {
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+                    );
+                  }
+                }
+              } else {
+                if (ctx.mounted) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('Please fill all fields')),
+                  );
+                }
               }
-              if (ctx.mounted) Navigator.pop(ctx);
             },
             child: const Text('Save'),
           ),

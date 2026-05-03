@@ -6,6 +6,7 @@ import 'package:app/screens/dashboard/helper_detail_screen.dart';
 import 'package:app/screens/dashboard/notifications_screen.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/providers/category_provider.dart';
+import 'package:geolocator/geolocator.dart';
 
 class ClientMarketTab extends StatefulWidget {
   const ClientMarketTab({super.key});
@@ -18,6 +19,7 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
   Future<QuerySnapshot>? _helpersFuture;
   final List<String> _selectedFilters = [];
   final TextEditingController _searchController = TextEditingController();
+  double _maxDistance = 50.0; // Default 50 miles
 
   @override
   void dispose() {
@@ -118,6 +120,24 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                       ],
                     ),
                     const SizedBox(height: 16),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Max Distance: ${_maxDistance >= 100 ? "Any" : "${_maxDistance.toInt()} miles"}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Slider(
+                          value: _maxDistance,
+                          min: 5,
+                          max: 100,
+                          divisions: 19,
+                          label: _maxDistance >= 100 ? 'Any distance' : '${_maxDistance.toInt()} miles',
+                          onChanged: (val) {
+                            setModalState(() => _maxDistance = val);
+                          },
+                        ),
+                      ],
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 8),
                     Expanded(
                       child: ListView(
                         children: categoryProvider.categories.entries.map((
@@ -235,40 +255,46 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                 'Available Helpers',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-              Row(
-                children: [
-                  StreamBuilder<QuerySnapshot>(
-                    stream: db
-                        .collection('users')
-                        .doc(authProvider.user?.uid)
-                        .collection('notifications')
-                        .where('read', isEqualTo: false)
-                        .snapshots(),
-                    builder: (context, snapshot) {
-                      int unreadCount = snapshot.hasData ? snapshot.data!.docs.length : 0;
-                      return Badge(
-                        isLabelVisible: unreadCount > 0,
-                        label: Text('$unreadCount'),
-                        child: IconButton(
-                          icon: const Icon(Icons.notifications_outlined),
-                          onPressed: () {
-                            Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-                          },
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                    children: [
+                      StreamBuilder<QuerySnapshot>(
+                        stream: db
+                            .collection('users')
+                            .doc(authProvider.user?.uid)
+                            .collection('notifications')
+                            .where('read', isEqualTo: false)
+                            .snapshots(),
+                        builder: (context, snapshot) {
+                          int unreadCount = snapshot.hasData ? snapshot.data!.docs.length : 0;
+                          return Badge(
+                            isLabelVisible: unreadCount > 0,
+                            label: Text('$unreadCount'),
+                            child: IconButton(
+                              icon: const Icon(Icons.notifications_outlined),
+                              onPressed: () {
+                                Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      Badge(
+                        isLabelVisible: _selectedFilters.isNotEmpty || _maxDistance < 100,
+                        label: Text('${_selectedFilters.length + (_maxDistance < 100 ? 1 : 0)}'),
+                        child: TextButton.icon(
+                          onPressed: _showFilterSheet,
+                          icon: const Icon(Icons.filter_list),
+                          label: const Text('Filter'),
                         ),
-                      );
-                    },
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Badge(
-                    isLabelVisible: _selectedFilters.isNotEmpty,
-                    label: Text('${_selectedFilters.length}'),
-                    child: TextButton.icon(
-                      onPressed: _showFilterSheet,
-                      icon: const Icon(Icons.filter_list),
-                      label: const Text('Filter'),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -293,8 +319,36 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                   );
                 }
 
-                final docs = snapshot.data?.docs ?? [];
-                if (docs.isEmpty) {
+                final allDocs = snapshot.data?.docs ?? [];
+                
+                // Filter by distance
+                List<DocumentSnapshot> filteredDocs = [];
+                for (var doc in allDocs) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  final lat = (data['latitude'] as num?)?.toDouble();
+                  final lng = (data['longitude'] as num?)?.toDouble();
+                  
+                  if (lat != null && lng != null && authProvider.latitude != null && authProvider.longitude != null) {
+                    final distanceMeters = Geolocator.distanceBetween(
+                      authProvider.latitude!,
+                      authProvider.longitude!,
+                      lat,
+                      lng,
+                    );
+                    final distanceMiles = distanceMeters / 1609.34;
+                    if (distanceMiles <= _maxDistance || _maxDistance >= 100) {
+                      filteredDocs.add(doc);
+                    }
+                  } else {
+                    // If no coordinates, only include if max distance is selected (Any distance)
+                    // Also include if the current user has no coordinates (fallback)
+                    if (_maxDistance >= 100 || (authProvider.latitude == null || authProvider.longitude == null)) {
+                      filteredDocs.add(doc);
+                    }
+                  }
+                }
+
+                if (filteredDocs.isEmpty) {
                   return ListView(
                     children: [
                       SizedBox(
@@ -302,7 +356,7 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                       ),
                       Center(
                         child: Text(
-                          'No Helpers available right now.',
+                          'No Helpers available within $_maxDistance miles.',
                           style: TextStyle(
                             color: Colors.grey.shade600,
                             fontSize: 16,
@@ -315,9 +369,9 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
 
                 return ListView.builder(
                   padding: const EdgeInsets.all(16.0),
-                  itemCount: docs.length,
+                  itemCount: filteredDocs.length,
                   itemBuilder: (context, index) {
-                    final data = docs[index].data() as Map<String, dynamic>;
+                    final data = filteredDocs[index].data() as Map<String, dynamic>;
                     final name = data['name'] ?? 'Unknown Helper';
                     final city = data['city'] ?? '';
                     final state = data['state'] ?? '';
@@ -327,6 +381,20 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                     
                     final averageRating = (data['averageRating'] as num?)?.toDouble() ?? 0.0;
                     final reviewCount = (data['reviewCount'] as num?)?.toInt() ?? 0;
+
+                    final lat = (data['latitude'] as num?)?.toDouble();
+                    final lng = (data['longitude'] as num?)?.toDouble();
+                    String distanceStr = '';
+                    if (lat != null && lng != null && authProvider.latitude != null && authProvider.longitude != null) {
+                      final distanceMeters = Geolocator.distanceBetween(
+                        authProvider.latitude!,
+                        authProvider.longitude!,
+                        lat,
+                        lng,
+                      );
+                      final distanceMiles = distanceMeters / 1609.34;
+                      distanceStr = '${distanceMiles.toStringAsFixed(1)} miles away';
+                    }
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 16),
@@ -376,15 +444,31 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                                             ),
                                           ),
                                           const SizedBox(width: 8),
-                                          Text(
-                                            location,
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              color: Colors.grey.shade600,
+                                          Expanded(
+                                            child: Text(
+                                              location,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: Colors.grey.shade600,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
                                         ],
                                       ),
+                                      if (distanceStr.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.location_on, size: 14, color: Colors.grey),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              distanceStr,
+                                              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -394,7 +478,7 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                                       context,
                                       MaterialPageRoute(
                                         builder: (_) => HelperDetailScreen(
-                                          helperId: docs[index].id,
+                                          helperId: filteredDocs[index].id,
                                           helperData: data,
                                         ),
                                       ),

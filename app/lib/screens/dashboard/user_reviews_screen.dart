@@ -247,10 +247,13 @@ class _UserReviewsScreenState extends State<UserReviewsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          const Text('Category Breakdown', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 12),
-          ...averages.entries.map((entry) => Padding(
+          const SizedBox(height: 16),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Category Breakdown', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              children: averages.entries.map((entry) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6.0),
                 child: Row(
                   children: [
@@ -277,16 +280,20 @@ class _UserReviewsScreenState extends State<UserReviewsScreen> {
                     ),
                   ],
                 ),
-              )),
+              )).toList(),
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildReviewItem(Map<String, dynamic> review) {
+    final jobCategory = review['jobCategory'] as String? ?? 'General Task';
+    double avgRating = (review['averageRating'] as num?)?.toDouble() ?? 0.0;
     final ratings = review['ratings'] as Map<String, dynamic>? ?? {};
-    double avgRating = 0.0;
-    if (ratings.isNotEmpty) {
+    
+    if (avgRating == 0.0 && ratings.isNotEmpty) {
       double sum = 0;
       for (var val in ratings.values) {
         sum += (val as num).toDouble();
@@ -299,40 +306,95 @@ class _UserReviewsScreenState extends State<UserReviewsScreen> {
     final dateStr = createdAt != null ? DateFormat('MMM d, yyyy').format(createdAt.toDate()) : 'Unknown date';
 
     return Container(
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border(bottom: BorderSide(color: Colors.grey.shade100)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        childrenPadding: const EdgeInsets.only(left: 20, right: 20, bottom: 20),
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                jobCategory,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Row(
+              children: [
+                const Icon(Icons.star, color: Colors.amber, size: 20),
+                const SizedBox(width: 4),
+                Text(
+                  avgRating.toStringAsFixed(1),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+              ],
+            ),
+          ],
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            dateStr,
+            style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+          ),
+        ),
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
+          if (additionalInfo.isNotEmpty) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '"$additionalInfo"',
+                style: const TextStyle(fontSize: 14, fontStyle: FontStyle.italic, color: Colors.black87, height: 1.4),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Rating Breakdown',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...ratings.entries.map((entry) {
+            final double value = (entry.value as num).toDouble();
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
                 children: [
-                  const Icon(Icons.star, color: Colors.amber, size: 20),
-                  const SizedBox(width: 4),
+                  Expanded(
+                    flex: 2,
+                    child: Text(entry.key, style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+                  ),
+                  Row(
+                    children: List.generate(5, (index) {
+                      return Icon(
+                        index < value.round() ? Icons.star : Icons.star_border,
+                        color: Colors.amber,
+                        size: 16,
+                      );
+                    }),
+                  ),
+                  const SizedBox(width: 8),
                   Text(
-                    avgRating.toStringAsFixed(1),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    value.toStringAsFixed(1),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ],
               ),
-              Text(
-                dateStr,
-                style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
-              ),
-            ],
-          ),
-          if (additionalInfo.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              additionalInfo,
-              style: const TextStyle(fontSize: 15, height: 1.4),
-            ),
-          ]
+            );
+          }),
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:geocoding/geocoding.dart';
 
 class AuthProvider extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -18,6 +19,8 @@ class AuthProvider extends ChangeNotifier {
   String? _city;
   String? _state;
   String? _zip;
+  double? _latitude;
+  double? _longitude;
   String? _profileImageUrl;
 
   bool _helperProfileCompleted = false;
@@ -37,6 +40,8 @@ class AuthProvider extends ChangeNotifier {
   String? get city => _city;
   String? get state => _state;
   String? get zip => _zip;
+  double? get latitude => _latitude;
+  double? get longitude => _longitude;
   String? get profileImageUrl => _profileImageUrl;
 
   bool get helperProfileCompleted => _helperProfileCompleted;
@@ -74,6 +79,8 @@ class AuthProvider extends ChangeNotifier {
           _city = data['city'] as String?;
           _state = data['state'] as String?;
           _zip = data['zip'] as String?;
+          _latitude = (data['latitude'] as num?)?.toDouble();
+          _longitude = (data['longitude'] as num?)?.toDouble();
           _profileImageUrl = data['profileImageUrl'] as String?;
 
           _helperProfileCompleted = data['helperProfileCompleted'] ?? false;
@@ -161,12 +168,30 @@ class AuthProvider extends ChangeNotifier {
     required String facebookUrl,
   }) async {
     if (_user == null) return;
+    
+    double? lat;
+    double? lng;
+    try {
+      List<Location> locations = await locationFromAddress("$city, $state $zip");
+      if (locations.isNotEmpty) {
+        lat = locations.first.latitude;
+        lng = locations.first.longitude;
+      } else {
+        throw Exception('Could not find location for the provided address.');
+      }
+    } catch (e) {
+      debugPrint("Geocoding failed: $e");
+      throw Exception('Invalid address or could not verify location.');
+    }
+
     try {
       await _firestore.collection('users').doc(_user!.uid).update({
         'name': name,
         'city': city,
         'state': state,
         'zip': zip,
+        if (lat != null) 'latitude': lat,
+        if (lng != null) 'longitude': lng,
         'facebookUrl': facebookUrl,
         'profileCompleted': true,
       });
@@ -174,6 +199,8 @@ class AuthProvider extends ChangeNotifier {
       _city = city;
       _state = state;
       _zip = zip;
+      if (lat != null) _latitude = lat;
+      if (lng != null) _longitude = lng;
       _profileCompleted = true;
       notifyListeners();
     } catch (e) {
@@ -196,15 +223,35 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> updateLocation(String city, String state, String zip) async {
     if (_user == null) return;
+
+    double? lat;
+    double? lng;
+    try {
+      List<Location> locations = await locationFromAddress("$city, $state $zip");
+      if (locations.isNotEmpty) {
+        lat = locations.first.latitude;
+        lng = locations.first.longitude;
+      } else {
+        throw Exception('Could not find location for the provided address.');
+      }
+    } catch (e) {
+      debugPrint("Geocoding failed: $e");
+      throw Exception('Invalid address or could not verify location.');
+    }
+
     try {
       await _firestore.collection('users').doc(_user!.uid).update({
         'city': city,
         'state': state,
         'zip': zip,
+        if (lat != null) 'latitude': lat,
+        if (lng != null) 'longitude': lng,
       });
       _city = city;
       _state = state;
       _zip = zip;
+      if (lat != null) _latitude = lat;
+      if (lng != null) _longitude = lng;
       notifyListeners();
     } catch (e) {
       throw Exception(e.toString());
@@ -263,6 +310,9 @@ class AuthProvider extends ChangeNotifier {
               'name': _name,
               'city': _city,
               'state': _state,
+              'zip': _zip,
+              'latitude': _latitude,
+              'longitude': _longitude,
               'bio': _bio,
               'skills': _skills,
               'averageRating': _averageRating,

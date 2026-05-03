@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/providers/category_provider.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:geocoding/geocoding.dart';
 
 class CreateJobPostScreen extends StatefulWidget {
   final String? existingJobId;
@@ -128,6 +129,24 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
     _formKey.currentState!.save();
     setState(() => _isLoading = true);
 
+    double? lat;
+    double? lng;
+    try {
+      List<Location> locations = await locationFromAddress("$_city, $_state $_zip");
+      if (locations.isNotEmpty) {
+        lat = locations.first.latitude;
+        lng = locations.first.longitude;
+      } else {
+        throw Exception('Could not find location for the provided address.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invalid address or could not verify location. Please check City, State, and Zip.')));
+      }
+      return;
+    }
+
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
@@ -140,6 +159,8 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
           'city': _city,
           'state': _state,
           'zip': _zip,
+          if (lat != null) 'latitude': lat,
+          if (lng != null) 'longitude': lng,
           'timingWindow': _timing,
           'budgetType': _budgetType,
           'budgetAmount': _budgetType == 'Quote Needed' ? null : double.tryParse(_budgetAmount),
@@ -156,6 +177,8 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
           'city': _city,
           'state': _state,
           'zip': _zip,
+          if (lat != null) 'latitude': lat,
+          if (lng != null) 'longitude': lng,
           'timingWindow': _timing,
           'budgetType': _budgetType,
           'budgetAmount': _budgetType == 'Quote Needed' ? null : double.tryParse(_budgetAmount),

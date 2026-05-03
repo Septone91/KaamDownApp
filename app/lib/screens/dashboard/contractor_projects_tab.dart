@@ -27,7 +27,10 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
     if (_selectedSegment == 0) {
       // Applied / Invited
       query = query
-          .where('invitedContractorId', isEqualTo: uid)
+          .where(Filter.or(
+            Filter('invitedContractorId', isEqualTo: uid),
+            Filter('appliedContractorIds', arrayContains: uid),
+          ))
           .where('status', isEqualTo: 'open');
     } else if (_selectedSegment == 1) {
       // Active

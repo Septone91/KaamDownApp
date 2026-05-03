@@ -37,11 +37,11 @@ class _JobReviewScreenState extends State<JobReviewScreen> {
   List<_RatingCategory> _getRatingCategories() {
     if (!widget.isClient) {
       return [
-        _RatingCategory('Job Accuracy & Scope', 'Did the client accurately describe the size and condition of the job before the work began?'),
-        _RatingCategory('Communication', 'Was the client responsive to questions during the bidding process or while the contractor was en route?'),
+        _RatingCategory('Job Accuracy & Scope', 'Did the Host accurately describe the size and condition of the job before the work began?'),
+        _RatingCategory('Communication', 'Was the Host responsive to questions during the bidding process or while the Helper was en route?'),
         _RatingCategory('Environment & Safety', 'Was the household environment safe and free of hazards?'),
-        _RatingCategory('Payment & Professionalism', 'Once the job was completed, did the client promptly pay for the work done?'),
-        _RatingCategory('Respectful Treatment', 'Was the client polite, respectful, and professional throughout the interaction?'),
+        _RatingCategory('Payment & Professionalism', 'Once the job was completed, did the Host promptly pay for the work done?'),
+        _RatingCategory('Respectful Treatment', 'Was the Host polite, respectful, and professional throughout the interaction?'),
       ];
     }
 
@@ -90,14 +90,18 @@ class _JobReviewScreenState extends State<JobReviewScreen> {
       final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
       final reviewerId = widget.isClient ? widget.jobData['clientId'] : widget.jobData['assignedContractorId'];
       final revieweeId = widget.isClient ? widget.jobData['assignedContractorId'] : widget.jobData['clientId'];
+      final jobCategory = widget.jobData['category'] ?? 'General Task';
+      final reviewAvg = _ratings.values.reduce((a, b) => a + b) / _ratings.length;
 
       // Save the review details in 'reviews' collection
       await db.collection('reviews').add({
         'jobId': widget.jobId,
+        'jobCategory': jobCategory,
         'reviewerId': reviewerId,
         'revieweeId': revieweeId,
         'isClientReviewingContractor': widget.isClient,
         'ratings': _ratings,
+        'averageRating': reviewAvg,
         'additionalInfo': _additionalInfoController.text.trim(),
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -139,7 +143,6 @@ class _JobReviewScreenState extends State<JobReviewScreen> {
           final userData = userDoc.data()!;
           final currentCount = (userData['reviewCount'] as num?)?.toInt() ?? 0;
           final currentAvg = (userData['averageRating'] as num?)?.toDouble() ?? 0.0;
-          final reviewAvg = _ratings.values.reduce((a, b) => a + b) / _ratings.length;
 
           newCount = currentCount + 1;
           newAvg = ((currentAvg * currentCount) + reviewAvg) / newCount;
@@ -200,7 +203,7 @@ class _JobReviewScreenState extends State<JobReviewScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              widget.isClient ? 'Rate Your Contractor' : 'Rate Your Client',
+              widget.isClient ? 'Rate Your Helper' : 'Rate Your Host',
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
