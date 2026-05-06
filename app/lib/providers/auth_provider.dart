@@ -14,6 +14,7 @@ class AuthProvider extends ChangeNotifier {
   User? _user;
   String? _userRole; // 'client' or 'contractor'
   bool _profileCompleted = false;
+  bool _isAdmin = false;
 
   String? _name;
   String? _city;
@@ -35,6 +36,7 @@ class AuthProvider extends ChangeNotifier {
   User? get user => _user;
   String? get userRole => _userRole;
   bool get profileCompleted => _profileCompleted;
+  bool get isAdmin => _isAdmin;
   bool get isAuthenticated => _user != null;
   String? get name => _name;
   String? get city => _city;
@@ -60,9 +62,12 @@ class AuthProvider extends ChangeNotifier {
   Future<void> _onAuthStateChanged(User? user) async {
     _user = user;
     if (user != null) {
+      final tokenResult = await user.getIdTokenResult(true);
+      _isAdmin = tokenResult.claims?['admin'] == true;
       await _fetchUserRole(user.uid);
     } else {
       _userRole = null;
+      _isAdmin = false;
     }
     notifyListeners();
   }

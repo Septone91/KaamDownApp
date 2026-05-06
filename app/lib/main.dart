@@ -12,6 +12,7 @@ import 'package:app/screens/role_selection_screen.dart';
 import 'package:app/screens/dashboard_screen.dart';
 import 'package:app/screens/registration_details_screen.dart';
 import 'package:app/screens/helper_profile_setup_screen.dart';
+import 'package:app/screens/admin/admin_console_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -66,6 +67,9 @@ class _AuthWrapperState extends State<AuthWrapper> {
     final authProvider = Provider.of<AuthProvider>(context);
 
     if (authProvider.isAuthenticated) {
+      if (authProvider.isAdmin) {
+        return const AdminConsoleScreen();
+      }
       if (authProvider.userRole == null) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }

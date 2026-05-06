@@ -223,6 +223,13 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
                 onPressed: _submit,
                 child: const Text('Complete Profile'),
               ),
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: () {
+                  Provider.of<AuthProvider>(context, listen: false).signOut();
+                },
+                child: const Text('Go Back'),
+              ),
             ],
           ),
         ),

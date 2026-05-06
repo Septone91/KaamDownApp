@@ -17,7 +17,7 @@ class ContractorMarketTab extends StatefulWidget {
 
 class _ContractorMarketTabState extends State<ContractorMarketTab> {
   Future<List<QueryDocumentSnapshot>>? _jobsFuture;
-  double _maxDistance = 50.0; // Default 50 miles
+  double _maxDistance = 100.0; // Default Any distance
 
   @override
   void initState() {
@@ -64,10 +64,33 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
           .where('status', isEqualTo: 'open')
           .where('category', whereIn: queryCategories);
 
-      _jobsFuture = publicQuery.get().then((results) {
-        final publicDocs = results.docs;
+      final privateQuery = db
+          .collection('jobs')
+          .where('status', isEqualTo: 'open')
+          .where('isPrivate', isEqualTo: true)
+          .where('invitedContractorId', isEqualTo: authProvider.user?.uid);
+
+      _jobsFuture = Future.wait([publicQuery.get(), privateQuery.get()]).then((
+        results,
+      ) {
+        final publicDocs = results[0].docs;
+        final privateDocs = results[1].docs;
 
         final List<QueryDocumentSnapshot> validDocs = [];
+
+        // Add private ones first
+        for (var doc in privateDocs) {
+          final data = doc.data() as Map<String, dynamic>;
+          final appliedList = data['appliedContractorIds'] as List<dynamic>?;
+
+          // Filter out jobs the contractor has already applied to
+          if (appliedList != null &&
+              appliedList.contains(authProvider.user!.uid)) {
+            continue;
+          }
+
+          validDocs.add(doc);
+        }
 
         // Add public ones
         for (var doc in publicDocs) {
@@ -85,7 +108,10 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
             continue;
           }
 
-          validDocs.add(doc);
+          // Avoid duplicates
+          if (!validDocs.any((d) => d.id == doc.id)) {
+            validDocs.add(doc);
+          }
         }
 
         // Distance Filtering
@@ -374,7 +400,9 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                               builder: (_) =>
                                   JobDetailScreen(jobId: docs[index].id),
                             ),
-                          );
+                          ).then((_) {
+                            _fetchJobs();
+                          });
                         },
                         child: Card(
                           margin: const EdgeInsets.only(bottom: 12),
