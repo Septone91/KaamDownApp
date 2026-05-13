@@ -97,9 +97,17 @@ class AuthProvider extends ChangeNotifier {
           _averageRating = (data['averageRating'] as num?)?.toDouble() ?? 0.0;
           _reviewCount = (data['reviewCount'] as num?)?.toInt() ?? 0;
         }
+      } else {
+        if (!_isAdmin) {
+          debugPrint("User document does not exist. Signing out orphaned user.");
+          await _auth.signOut();
+        }
       }
     } catch (e) {
-      debugPrint("Error fetching user role: \$e");
+      debugPrint("Error fetching user role: $e");
+      if (!_isAdmin) {
+        await _auth.signOut();
+      }
     }
   }
 
@@ -183,11 +191,14 @@ class AuthProvider extends ChangeNotifier {
         lat = locations.first.latitude;
         lng = locations.first.longitude;
       } else {
-        throw Exception('Could not find location for the provided address.');
+        debugPrint('Could not find location for the provided address, using fallback.');
+        lat = 0.0;
+        lng = 0.0;
       }
     } catch (e) {
-      debugPrint("Geocoding failed: $e");
-      throw Exception('Invalid address or could not verify location.');
+      debugPrint("Geocoding failed: $e. Using fallback coordinates.");
+      lat = 0.0;
+      lng = 0.0;
     }
 
     try {
@@ -238,11 +249,14 @@ class AuthProvider extends ChangeNotifier {
         lat = locations.first.latitude;
         lng = locations.first.longitude;
       } else {
-        throw Exception('Could not find location for the provided address.');
+        debugPrint('Could not find location for the provided address, using fallback.');
+        lat = 0.0;
+        lng = 0.0;
       }
     } catch (e) {
-      debugPrint("Geocoding failed: $e");
-      throw Exception('Invalid address or could not verify location.');
+      debugPrint("Geocoding failed: $e. Using fallback coordinates.");
+      lat = 0.0;
+      lng = 0.0;
     }
 
     try {
@@ -343,12 +357,47 @@ class AuthProvider extends ChangeNotifier {
   Future<void> deleteAccount() async {
     if (_user == null) return;
     try {
-      final functions = FirebaseFunctions.instanceFor(app: Firebase.app());
-      final callable = functions.httpsCallable('deleteAccount');
-      await callable.call();
+      final uid = _user!.uid;
+
+      // 1. Delete active jobs
+      final jobsSnapshot = await _firestore
+          .collection('jobs')
+          .where('employerId', isEqualTo: uid)
+          .get();
+      for (final doc in jobsSnapshot.docs) {
+        final status = doc.data()['status'];
+        if (status != 'completed' && status != 'historical') {
+          await doc.reference.delete();
+        }
+      }
+
+      // 2. Delete available_contractors document (if any)
+      try {
+        await _firestore.collection('available_contractors').doc(uid).delete();
+      } catch (_) {}
+
+      // 3. Delete user document
+      try {
+        await _firestore.collection('users').doc(uid).delete();
+      } catch (_) {}
+
+      // 4. Delete Auth user
+      try {
+        await _user!.delete();
+      } catch (e) {
+        // If delete fails (e.g., requires-recent-login), sign them out to force re-auth
+        await _auth.signOut();
+        _user = null;
+        notifyListeners();
+        throw Exception('Data deleted, but Auth deletion failed: $e. Please log in again to fully delete your account.');
+      }
 
       // Sign out and clear local state
-      await _auth.signOut();
+      try {
+        await _auth.signOut();
+      } catch (_) {}
+
+      _user = null;
       _userRole = null;
       _isAdmin = false;
       _profileCompleted = false;
