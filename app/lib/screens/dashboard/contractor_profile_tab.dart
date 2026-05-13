@@ -136,6 +136,42 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
     );
   }
 
+  void _confirmDeleteAccount(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Account', style: TextStyle(color: Colors.red)),
+        content: const Text(
+          'Are you sure you want to permanently delete your account? '
+          'This will remove your profile, available contractor listing, and received ratings. '
+          'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                await authProvider.deleteAccount();
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Error: ${e.toString().replaceAll('Exception: ', '')}')),
+                  );
+                }
+              }
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _addSkill(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
@@ -490,6 +526,21 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
               onTap: () {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpSupportScreen()));
               },
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.red.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.delete_forever, color: Colors.red),
+              ),
+              title: const Text('Delete Account', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.red)),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () => _confirmDeleteAccount(context),
             ),
             const SizedBox(height: 32),
           ],

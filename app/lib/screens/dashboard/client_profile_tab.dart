@@ -134,6 +134,42 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
     );
   }
 
+  void _confirmDeleteAccount(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Account', style: TextStyle(color: Colors.red)),
+        content: const Text(
+          'Are you sure you want to permanently delete your account? '
+          'This will remove your profile, active jobs, and received ratings. '
+          'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                await authProvider.deleteAccount();
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Error: ${e.toString().replaceAll('Exception: ', '')}')),
+                  );
+                }
+              }
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
@@ -280,6 +316,15 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
                 );
               },
             ),
+            const SizedBox(height: 16),
+            _buildActionItem(
+              context,
+              icon: Icons.delete_forever,
+              title: 'Delete Account',
+              iconColor: Colors.red,
+              textColor: Colors.red,
+              onTap: () => _confirmDeleteAccount(context),
+            ),
           ],
         ),
       ),
@@ -325,6 +370,8 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
     required IconData icon,
     required String title,
     required VoidCallback onTap,
+    Color? iconColor,
+    Color? textColor,
   }) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -334,11 +381,11 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
           color: Colors.grey.shade100,
           shape: BoxShape.circle,
         ),
-        child: Icon(icon, color: Colors.grey.shade700),
+        child: Icon(icon, color: iconColor ?? Colors.grey.shade700),
       ),
       title: Text(
         title,
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: textColor ?? Colors.black),
       ),
       trailing: const Icon(Icons.arrow_forward_ios, size: 16),
       onTap: onTap,

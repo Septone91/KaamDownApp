@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:geocoding/geocoding.dart';
 
 class AuthProvider extends ChangeNotifier {
@@ -336,6 +337,39 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       throw Exception(e.toString());
+    }
+  }
+
+  Future<void> deleteAccount() async {
+    if (_user == null) return;
+    try {
+      final functions = FirebaseFunctions.instanceFor(app: Firebase.app());
+      final callable = functions.httpsCallable('deleteAccount');
+      await callable.call();
+
+      // Sign out and clear local state
+      await _auth.signOut();
+      _userRole = null;
+      _isAdmin = false;
+      _profileCompleted = false;
+      _name = null;
+      _city = null;
+      _state = null;
+      _zip = null;
+      _latitude = null;
+      _longitude = null;
+      _profileImageUrl = null;
+      _helperProfileCompleted = false;
+      _bio = null;
+      _skills = [];
+      _portfolioUrls = [];
+      _isAvailable = false;
+      _averageRating = 0.0;
+      _reviewCount = 0;
+      
+      notifyListeners();
+    } catch (e) {
+      throw Exception('Failed to delete account: $e');
     }
   }
 
