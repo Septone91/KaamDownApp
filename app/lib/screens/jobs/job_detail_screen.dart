@@ -926,6 +926,15 @@ class JobDetailScreen extends StatelessWidget {
             final contractorName =
                 authProvider.user?.displayName ?? 'Contractor';
 
+            // Check if user is suspended
+            final userDoc = await db.collection('users').doc(uid).get();
+            if (userDoc.exists && userDoc.data()?['status'] == 'suspended') {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your account is suspended. You cannot apply to jobs.')));
+              }
+              return;
+            }
+
             // Write to applications subcollection
             await db
                 .collection('jobs')

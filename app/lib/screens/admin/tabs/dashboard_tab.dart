@@ -33,8 +33,12 @@ class _DashboardTabState extends State<DashboardTab> {
       final activeJobsQuery = await db.collection('jobs').where('status', isEqualTo: 'active').count().get();
       final openJobsQuery = await db.collection('jobs').where('status', isEqualTo: 'open').count().get();
       
-      // Fetch Reviews (assuming 'reviews' collection exists)
-      final reviewsCount = await db.collection('reviews').count().get();
+      // Fetch Reviews (query jobs where status is 'completed' and isReviewed is true)
+      final reviewsCount = await db.collection('jobs')
+          .where('status', isEqualTo: 'completed')
+          .where('isReviewed', isEqualTo: true)
+          .count()
+          .get();
       
       // Fetch Pending Reports (assuming 'reports' collection exists and has a 'status' field, or just count all reports)
       final reportsCount = await db.collection('reports').where('status', isEqualTo: 'pending').count().get();

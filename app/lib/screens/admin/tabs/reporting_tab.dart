@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import '../report_details_screen.dart';
 
 class ReportingTab extends StatelessWidget {
   const ReportingTab({super.key});
@@ -8,7 +9,7 @@ class ReportingTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('reports').orderBy('createdAt', descending: true).snapshots(),
+      stream: FirebaseFirestore.instance.collection('reports').orderBy('createdAt', descending: false).snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
            return const Center(child: CircularProgressIndicator());
@@ -73,9 +74,14 @@ class ReportingTab extends StatelessWidget {
                   ),
                 ),
                 onTap: () {
-                  // Navigate to report details (placeholder)
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Report details coming soon')),
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => ReportDetailsScreen(
+                        reportId: docs[index].id,
+                        reportData: data,
+                      ),
+                    ),
                   );
                 },
               ),

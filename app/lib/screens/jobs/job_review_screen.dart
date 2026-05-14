@@ -134,7 +134,8 @@ class _JobReviewScreenState extends State<JobReviewScreen> {
         final isOtherCompleted = currentData[otherReviewStatusField] == 'completed';
 
         if (isOtherCompleted) {
-          updateData['status'] = 'complete';
+          updateData['status'] = 'completed';
+          updateData['isReviewed'] = true;
         }
 
         double newAvg = 0.0;

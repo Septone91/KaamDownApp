@@ -42,10 +42,11 @@ class _JobModerationTabState extends State<JobModerationTab> {
                 ),
                 items: const [
                   DropdownMenuItem(value: 'All', child: Text('All Status')),
-                  DropdownMenuItem(value: 'active', child: Text('Active')),
-                  DropdownMenuItem(value: 'pending', child: Text('Pending')),
-                  DropdownMenuItem(value: 'suspended', child: Text('Suspended')),
                   DropdownMenuItem(value: 'open', child: Text('Open')),
+                  DropdownMenuItem(value: 'active', child: Text('Active (In Progress)')),
+                  DropdownMenuItem(value: 'completed', child: Text('Completed')),
+                  DropdownMenuItem(value: 'suspended', child: Text('Suspended')),
+                  DropdownMenuItem(value: 'pending', child: Text('Pending')),
                 ],
                 onChanged: (value) => setState(() => _statusFilter = value!),
               ),
@@ -66,13 +67,15 @@ class _JobModerationTabState extends State<JobModerationTab> {
                 final category = (data['category'] ?? '').toString().toLowerCase();
                 final posterName = (data['employerName'] ?? '').toString().toLowerCase();
                 final posterEmail = (data['employerEmail'] ?? '').toString().toLowerCase();
+                final description = (data['description'] ?? '').toString().toLowerCase();
                 final status = data['status'] ?? 'open'; // Typically open, active, pending, suspended
 
                 // Search query match
                 bool matchesSearch = title.contains(_searchQuery) || 
                                      category.contains(_searchQuery) || 
                                      posterName.contains(_searchQuery) || 
-                                     posterEmail.contains(_searchQuery);
+                                     posterEmail.contains(_searchQuery) ||
+                                     description.contains(_searchQuery);
                 
                 // Status match
                 bool matchesStatus = _statusFilter == 'All' || status == _statusFilter;

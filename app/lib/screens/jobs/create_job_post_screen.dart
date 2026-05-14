@@ -151,6 +151,16 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
 
+      // Check if user is suspended
+      final userDoc = await db.collection('users').doc(authProvider.user!.uid).get();
+      if (userDoc.exists && userDoc.data()?['status'] == 'suspended') {
+        if (mounted) {
+          setState(() => _isLoading = false);
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your account is suspended. You cannot post jobs.')));
+        }
+        return;
+      }
+
       if (widget.existingJobId != null) {
         await db.collection('jobs').doc(widget.existingJobId).update({
           'title': _title,

@@ -62,9 +62,9 @@ class _UserManagementTabState extends State<UserManagementTab> {
                       ),
                       items: const [
                         DropdownMenuItem(value: 'All', child: Text('All Status')),
-                        DropdownMenuItem(value: 'Active', child: Text('Active')),
-                        DropdownMenuItem(value: 'Pending', child: Text('Pending')),
-                        DropdownMenuItem(value: 'Suspended', child: Text('Suspended')),
+                        DropdownMenuItem(value: 'active', child: Text('Active')),
+                        DropdownMenuItem(value: 'pending', child: Text('Pending')),
+                        DropdownMenuItem(value: 'suspended', child: Text('Suspended')),
                       ],
                       onChanged: (value) => setState(() => _statusFilter = value!),
                     ),
@@ -87,7 +87,7 @@ class _UserManagementTabState extends State<UserManagementTab> {
                 final email = (data['email'] ?? '').toString().toLowerCase();
                 final name = (data['name'] ?? '').toString().toLowerCase();
                 final role = data['role'] ?? '';
-                final status = data['status'] ?? 'Active'; // Placeholder logic
+                final status = (data['status'] ?? 'active').toString().toLowerCase();
 
                 // Search query match
                 bool matchesSearch = email.contains(_searchQuery) || name.contains(_searchQuery);
@@ -114,12 +114,15 @@ class _UserManagementTabState extends State<UserManagementTab> {
                   final email = data['email'] ?? 'No email';
                   final roleRaw = data['role'] ?? 'unknown';
                   final roleDisplay = roleRaw == 'client' ? 'Host' : (roleRaw == 'contractor' ? 'Helper' : 'Unknown');
-                  final status = data['status'] ?? 'Active';
+                  final status = (data['status'] ?? 'active').toString().toLowerCase();
+                  final docId = docs[index].id;
 
                   return Card(
                     margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                     elevation: 2,
-                    child: Padding(
+                    child: InkWell(
+                      onTap: () => _showAdminOptions(context, data, docId),
+                      child: Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -137,14 +140,14 @@ class _UserManagementTabState extends State<UserManagementTab> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: status == 'Active' ? Colors.green[100] : (status == 'Pending' ? Colors.orange[100] : Colors.red[100]),
+                                  color: status == 'active' ? Colors.green[100] : (status == 'pending' ? Colors.orange[100] : Colors.red[100]),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
-                                  status,
+                                  status[0].toUpperCase() + status.substring(1),
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: status == 'Active' ? Colors.green[800] : (status == 'Pending' ? Colors.orange[800] : Colors.red[800]),
+                                    color: status == 'active' ? Colors.green[800] : (status == 'pending' ? Colors.orange[800] : Colors.red[800]),
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -159,12 +162,7 @@ class _UserManagementTabState extends State<UserManagementTab> {
                             children: [
                               Text('Role: $roleDisplay', style: const TextStyle(fontWeight: FontWeight.w500)),
                               ElevatedButton(
-                                onPressed: () {
-                                  // TODO: Navigate to Account Management Screen
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Manage Account feature coming soon')),
-                                  );
-                                },
+                                onPressed: () => _showAdminOptions(context, data, docId),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF2D3142),
                                   foregroundColor: Colors.white,
@@ -177,7 +175,8 @@ class _UserManagementTabState extends State<UserManagementTab> {
                         ],
                       ),
                     ),
-                  );
+                  ),
+                );
                 },
               );
             },
@@ -185,5 +184,61 @@ class _UserManagementTabState extends State<UserManagementTab> {
         ),
       ],
     );
+  }
+
+  void _showAdminOptions(BuildContext context, Map<String, dynamic> userData, String userId) {
+    final status = (userData['status'] ?? 'active').toString().toLowerCase();
+    final name = userData['name'] ?? 'User';
+    final isSuspended = status == 'suspended';
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (BuildContext bottomSheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Manage $name', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.person),
+                  title: const Text('View Full Profile'),
+                  onTap: () {
+                    Navigator.pop(bottomSheetContext);
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile view coming soon')));
+                  },
+                ),
+                ListTile(
+                  leading: Icon(isSuspended ? Icons.restore : Icons.block, color: isSuspended ? Colors.green : Colors.red),
+                  title: Text(isSuspended ? 'Restore Account' : 'Suspend Account', style: TextStyle(color: isSuspended ? Colors.green : Colors.red)),
+                  onTap: () async {
+                    Navigator.pop(bottomSheetContext);
+                    await _updateUserStatus(userId, isSuspended ? 'active' : 'suspended');
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _updateUserStatus(String userId, String newStatus) async {
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(userId).update({'status': newStatus});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('User status updated to $newStatus')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to update status: $e')));
+      }
+    }
   }
 }
