@@ -14,7 +14,7 @@ class RoleSelectionScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'How would you like to use Kaam Down?',
+                'Let\'s get you started!',
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
@@ -24,61 +24,49 @@ class RoleSelectionScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               const Text(
-                'Select your role to get started.',
+                'Select your role to continue.',
                 style: TextStyle(fontSize: 16, color: Colors.grey),
                 textAlign: TextAlign.center,
               ),
               const Spacer(),
-              _RoleCard(
-                title: 'I am a Host',
-                subtitle: 'Looking to hire someone for a job',
-                icon: Icons.person_search,
-                color: Theme.of(context).primaryColor,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const AuthScreen(role: 'client'),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 20),
-              _RoleCard(
-                title: 'I am a Helper',
-                subtitle: 'Looking for jobs and opportunities',
-                icon: Icons.work,
-                color: const Color(0xFF4A6572),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          const AuthScreen(role: 'contractor'),
-                    ),
-                  );
-                },
-              ),
-              const Spacer(),
               Row(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text('Already have an account?'),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          // Blank parameter triggers the unified generic portal UI natively
-                          builder: (context) =>
-                              const AuthScreen(role: '', isLogin: true),
-                        ),
-                      );
-                    },
-                    child: const Text('Log In'),
+                  Expanded(
+                    child: _RoleCard(
+                      title: 'Host',
+                      subtitle: 'Find help for tasks',
+                      icon: Icons.person,
+                      color: Theme.of(context).primaryColor,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AuthScreen(role: 'client', isLogin: false),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _RoleCard(
+                      title: 'Helper',
+                      subtitle: 'Offer your services',
+                      icon: Icons.handyman,
+                      color: const Color(0xFF4A6572),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AuthScreen(role: 'contractor', isLogin: false),
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),
+              const Spacer(),
             ],
           ),
         ),
@@ -107,7 +95,8 @@ class _RoleCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(24),
+        height: 260, // Elongated card height
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -120,7 +109,9 @@ class _RoleCard extends StatelessWidget {
           ],
           border: Border.all(color: Colors.grey.shade100),
         ),
-        child: Row(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
               padding: const EdgeInsets.all(16),
@@ -128,36 +119,26 @@ class _RoleCard extends StatelessWidget {
                 color: color.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 32, color: color),
+              child: Icon(icon, size: 48, color: color), // Slightly larger icon
             ),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey.shade600,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
+            const SizedBox(height: 24),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
               ),
+              textAlign: TextAlign.center,
             ),
-            Icon(
-              Icons.arrow_forward_ios,
-              color: Colors.grey.shade400,
-              size: 16,
+            const SizedBox(height: 12),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey.shade600,
+                height: 1.3,
+              ),
+              textAlign: TextAlign.center,
             ),
           ],
         ),

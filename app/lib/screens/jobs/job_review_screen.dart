@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:app/providers/auth_provider.dart';
+import 'package:app/screens/jobs/tipping_screen.dart';
 
 class JobReviewScreen extends StatefulWidget {
   final String jobId;
@@ -87,7 +89,7 @@ class _JobReviewScreenState extends State<JobReviewScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
+      final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: '(default)');
       final reviewerId = widget.isClient ? widget.jobData['clientId'] : widget.jobData['assignedContractorId'];
       final revieweeId = widget.isClient ? widget.jobData['assignedContractorId'] : widget.jobData['clientId'];
       final jobCategory = widget.jobData['category'] ?? 'General Task';
@@ -168,9 +170,9 @@ class _JobReviewScreenState extends State<JobReviewScreen> {
       });
 
       if (mounted) {
-        Navigator.pop(context); // Go back to Job Details
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Review submitted successfully!')),
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const TippingScreen()),
         );
       }
     } catch (e) {

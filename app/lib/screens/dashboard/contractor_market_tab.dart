@@ -56,7 +56,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
 
       final db = FirebaseFirestore.instanceFor(
         app: Firebase.app(),
-        databaseId: 'default',
+        databaseId: '(default)',
       );
 
       final publicQuery = db
@@ -221,7 +221,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
 
   Color _getStatusColor(String? status) {
     if (status == 'active') return Colors.blue;
-    if (status == 'complete') return Colors.green;
+    if (status == 'completed') return Colors.green;
     return Colors.orange; // open
   }
 
@@ -230,7 +230,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
     final authProvider = Provider.of<AuthProvider>(context);
     final db = FirebaseFirestore.instanceFor(
       app: Firebase.app(),
-      databaseId: 'default',
+      databaseId: '(default)',
     );
 
     return Scaffold(
@@ -454,7 +454,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                                       decoration: BoxDecoration(
                                         color: _getStatusColor(
                                           data['status'],
-                                        ).withOpacity(0.1),
+                                        ).withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(

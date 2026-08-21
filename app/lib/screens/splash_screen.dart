@@ -61,7 +61,7 @@ class _SplashScreenState extends State<SplashScreen>
               child: const Icon(
                 Icons.handshake,
                 size: 100,
-                color: Color(0xFF80AA50),
+                color: Color(0xFF7A8B6B), // Dusty Olive
               ),
             ),
             const SizedBox(height: 24),

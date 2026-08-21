@@ -41,7 +41,7 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
         type: BottomNavigationBarType.fixed,
-        selectedItemColor: const Color(0xFF80AA50),
+        selectedItemColor: const Color(0xFF7A8B6B),
         unselectedItemColor: Colors.grey,
         backgroundColor: Colors.white,
         items: const [

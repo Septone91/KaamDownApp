@@ -27,7 +27,7 @@ class _UserReviewsScreenState extends State<UserReviewsScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _fetchReviews() async {
-    final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
+    final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: '(default)');
     final snapshot = await db
         .collection('reviews')
         .where('revieweeId', isEqualTo: widget.userId)

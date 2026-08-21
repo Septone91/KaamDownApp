@@ -8,10 +8,11 @@ import 'package:app/core/theme.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/providers/category_provider.dart';
 import 'package:app/screens/splash_screen.dart';
+import 'package:app/screens/landing_screen.dart';
 import 'package:app/screens/role_selection_screen.dart';
 import 'package:app/screens/dashboard_screen.dart';
 import 'package:app/screens/registration_details_screen.dart';
-import 'package:app/screens/helper_profile_setup_screen.dart';
+import 'package:app/screens/helper_skills_screen.dart';
 import 'package:app/screens/admin/admin_console_screen.dart';
 
 void main() async {
@@ -78,7 +79,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
       }
       if (authProvider.userRole == 'contractor' &&
           !authProvider.helperProfileCompleted) {
-        return const HelperProfileSetupScreen();
+        return const HelperSkillsScreen();
       }
       return const DashboardScreen();
     }
@@ -87,6 +88,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
       return const SplashScreen();
     }
 
-    return const RoleSelectionScreen();
+    return const LandingScreen();
   }
 }

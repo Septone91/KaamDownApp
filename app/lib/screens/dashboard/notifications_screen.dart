@@ -13,7 +13,7 @@ class NotificationsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
     final String uid = authProvider.user?.uid ?? '';
-    final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
+    final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: '(default)');
 
     return Scaffold(
       appBar: AppBar(

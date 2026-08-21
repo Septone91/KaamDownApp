@@ -20,7 +20,7 @@ class JobDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final db = FirebaseFirestore.instanceFor(
       app: Firebase.app(),
-      databaseId: 'default',
+      databaseId: '(default)',
     );
     final authProvider = Provider.of<AuthProvider>(context);
     final String uid = authProvider.user?.uid ?? '';
@@ -102,7 +102,9 @@ class JobDetailScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (uid == data['clientId'])
+                        if (uid == data['clientId'] &&
+                            data['status'] != 'completed' &&
+                            data['status'] != 'archived')
                           IconButton(
                             icon: const Icon(
                               Icons.edit,
@@ -271,7 +273,7 @@ class JobDetailScreen extends StatelessWidget {
                             final userDoc =
                                 await FirebaseFirestore.instanceFor(
                                       app: Firebase.app(),
-                                      databaseId: 'default',
+                                      databaseId: '(default)',
                                     )
                                     .collection('users')
                                     .doc(data['invitedContractorId'])
@@ -408,9 +410,10 @@ class JobDetailScreen extends StatelessWidget {
                         future: db
                             .collection('users')
                             .doc(
-                              uid == data['clientId']
-                                  ? data['assignedContractorId']
-                                  : data['clientId'],
+                              (uid == data['clientId']
+                                      ? data['assignedContractorId']
+                                      : data['clientId']) ??
+                                  'unknown',
                             )
                             .get(),
                         builder: (context, userSnap) {
@@ -424,6 +427,7 @@ class JobDetailScreen extends StatelessWidget {
                           if (!userSnap.hasData || !userSnap.data!.exists) {
                             return const Text(
                               'Could not load user contact info.',
+                              style: TextStyle(color: Colors.red),
                             );
                           }
                           final userData =
@@ -431,21 +435,24 @@ class JobDetailScreen extends StatelessWidget {
                           final fbUrl = (userData['facebookUrl'] ?? '')
                               .toString();
                           final name = userData['name'] ?? 'User';
+                          final isClient = uid != data['clientId'];
 
                           if (fbUrl.isEmpty) {
                             return _buildDetailRow(
                               Icons.facebook,
                               '$name\'s Facebook Profile',
-                              'No Facebook URL provided',
+                              isClient ? 'Client has not linked a Facebook profile.' : 'Contractor has not linked a Facebook profile.',
+                              valueColor: Colors.redAccent,
                             );
                           }
 
                           return InkWell(
                             onTap: () async {
+                              final cleanUrl = fbUrl.trim();
                               final Uri url = Uri.parse(
-                                fbUrl.startsWith('http')
-                                    ? fbUrl
-                                    : 'https://$fbUrl',
+                                cleanUrl.startsWith('http')
+                                    ? cleanUrl
+                                    : 'https://$cleanUrl',
                               );
                               if (await canLaunchUrl(url)) {
                                 await launchUrl(

@@ -22,7 +22,7 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
 
     // We build the query dynamically because the field we filter on changes
     // based on whether they are just invited/applied or actually assigned.
-    Query query = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default').collection('jobs');
+    Query query = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: '(default)').collection('jobs');
     
     if (_selectedSegment == 0) {
       // Applied / Invited
@@ -41,7 +41,7 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
       // History
       query = query
           .where('assignedContractorId', isEqualTo: uid)
-          .where('status', isEqualTo: 'complete');
+          .where('status', isEqualTo: 'completed');
     }
 
     return Column(
@@ -131,7 +131,7 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: _getStatusColor(data['status']).withOpacity(0.1),
+                                    color: _getStatusColor(data['status']).withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -168,7 +168,7 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
 
   Color _getStatusColor(String? status) {
     if (status == 'active') return Colors.blue;
-    if (status == 'complete') return Colors.green;
+    if (status == 'completed') return Colors.green;
     if (status == 'denied') return Colors.red;
     return Colors.orange; // open
   }

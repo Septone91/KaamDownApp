@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:app/screens/auth/terms_of_service_screen.dart';
 import 'package:app/screens/auth/privacy_policy_screen.dart';
+import 'package:app/widgets/onboarding_progress_bar.dart';
+
 class LegalAgreementsScreen extends StatefulWidget {
   final VoidCallback onAccepted;
+  final int currentStep;
+  final int totalSteps;
 
-  const LegalAgreementsScreen({super.key, required this.onAccepted});
+  const LegalAgreementsScreen({
+    super.key,
+    required this.onAccepted,
+    required this.currentStep,
+    required this.totalSteps,
+  });
 
   @override
   State<LegalAgreementsScreen> createState() => _LegalAgreementsScreenState();
@@ -24,6 +33,11 @@ class _LegalAgreementsScreenState extends State<LegalAgreementsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              OnboardingProgressBar(
+                currentStep: widget.currentStep,
+                totalSteps: widget.totalSteps,
+              ),
+              const SizedBox(height: 24),
               const Icon(Icons.gavel, size: 64, color: Colors.grey),
               const SizedBox(height: 24),
               const Text(

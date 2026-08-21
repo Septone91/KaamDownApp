@@ -17,7 +17,9 @@ class ClientMarketTab extends StatefulWidget {
 
 class _ClientMarketTabState extends State<ClientMarketTab> {
   Future<QuerySnapshot>? _helpersFuture;
-  final List<String> _selectedFilters = [];
+  final List<String> _selectedSkills = [];
+  final List<String> _selectedGenders = [];
+  final List<String> _selectedLanguages = [];
   final TextEditingController _searchController = TextEditingController();
   double _maxDistance = 50.0; // Default 50 miles
 
@@ -37,14 +39,14 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
     setState(() {
       Query query = FirebaseFirestore.instanceFor(
         app: Firebase.app(),
-        databaseId: 'default',
+        databaseId: '(default)',
       ).collection(
         'available_contractors',
       );
 
       final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
       
-      List<String> queryFilters = List.from(_selectedFilters);
+      List<String> queryFilters = List.from(_selectedSkills);
       String searchText = _searchController.text.trim().toLowerCase();
       
       bool hasSearchButNoMatch = false;
@@ -62,7 +64,7 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
         }
         
         // If there is search text but it matched nothing in categories/skills
-        if (queryFilters.isEmpty && _selectedFilters.isEmpty) {
+        if (queryFilters.isEmpty && _selectedSkills.isEmpty) {
           hasSearchButNoMatch = true;
         }
       }
@@ -105,7 +107,7 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
-                          'Filter by Skills',
+                          'Market Filters',
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
@@ -113,7 +115,11 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                         ),
                         TextButton(
                           onPressed: () {
-                            setModalState(() => _selectedFilters.clear());
+                            setModalState(() {
+                              _selectedSkills.clear();
+                              _selectedGenders.clear();
+                              _selectedLanguages.clear();
+                            });
                           },
                           child: const Text('Clear All'),
                         ),
@@ -140,36 +146,68 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                     const SizedBox(height: 8),
                     Expanded(
                       child: ListView(
-                        children: categoryProvider.categories.entries.map((
-                          entry,
-                        ) {
-                          return ExpansionTile(
-                            title: Text(
-                              entry.key,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            initiallyExpanded: true,
-                            children: entry.value.map((skill) {
+                        padding: const EdgeInsets.only(top: 8),
+                        children: [
+                          _ElevatedExpansionCard(
+                            title: 'Skills',
+                            icon: Icons.handyman,
+                            children: categoryProvider.categories.entries.map((entry) {
+                              return ExpansionTile(
+                                title: Text(entry.key, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black87)),
+                                children: entry.value.map((skill) {
+                                  return CheckboxListTile(
+                                    title: Text(skill),
+                                    value: _selectedSkills.contains(skill),
+                                    controlAffinity: ListTileControlAffinity.leading,
+                                    activeColor: Theme.of(context).primaryColor,
+                                    onChanged: (val) {
+                                      setModalState(() {
+                                        if (val == true) _selectedSkills.add(skill);
+                                        else _selectedSkills.remove(skill);
+                                      });
+                                    },
+                                  );
+                                }).toList(),
+                              );
+                            }).toList(),
+                          ),
+                          _ElevatedExpansionCard(
+                            title: 'Gender',
+                            icon: Icons.people_alt,
+                            children: ['Male', 'Female'].map((gender) {
                               return CheckboxListTile(
-                                title: Text(skill),
-                                value: _selectedFilters.contains(skill),
-                                controlAffinity:
-                                    ListTileControlAffinity.leading,
+                                title: Text(gender),
+                                value: _selectedGenders.contains(gender),
+                                controlAffinity: ListTileControlAffinity.leading,
+                                activeColor: Theme.of(context).primaryColor,
                                 onChanged: (val) {
                                   setModalState(() {
-                                    if (val == true) {
-                                      _selectedFilters.add(skill);
-                                    } else {
-                                      _selectedFilters.remove(skill);
-                                    }
+                                    if (val == true) _selectedGenders.add(gender);
+                                    else _selectedGenders.remove(gender);
                                   });
                                 },
                               );
                             }).toList(),
-                          );
-                        }).toList(),
+                          ),
+                          _ElevatedExpansionCard(
+                            title: 'Language',
+                            icon: Icons.language,
+                            children: ['English', 'Bangla', 'Hindi', 'Urdu'].map((lang) {
+                              return CheckboxListTile(
+                                title: Text(lang),
+                                value: _selectedLanguages.contains(lang),
+                                controlAffinity: ListTileControlAffinity.leading,
+                                activeColor: Theme.of(context).primaryColor,
+                                onChanged: (val) {
+                                  setModalState(() {
+                                    if (val == true) _selectedLanguages.add(lang);
+                                    else _selectedLanguages.remove(lang);
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          ),
+                        ],
                       ),
                     ),
                     ElevatedButton(
@@ -214,7 +252,7 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
-    final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default');
+    final db = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: '(default)');
 
     return Column(
       children: [
@@ -284,8 +322,8 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                       ),
                       const SizedBox(width: 8),
                       Badge(
-                        isLabelVisible: _selectedFilters.isNotEmpty || _maxDistance < 100,
-                        label: Text('${_selectedFilters.length + (_maxDistance < 100 ? 1 : 0)}'),
+                        isLabelVisible: _selectedSkills.isNotEmpty || _selectedGenders.isNotEmpty || _selectedLanguages.isNotEmpty || _maxDistance < 100,
+                        label: Text('${_selectedSkills.length + _selectedGenders.length + _selectedLanguages.length + (_maxDistance < 100 ? 1 : 0)}'),
                         child: TextButton.icon(
                           onPressed: _showFilterSheet,
                           icon: const Icon(Icons.filter_list),
@@ -321,10 +359,26 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
 
                 final allDocs = snapshot.data?.docs ?? [];
                 
-                // Filter by distance
+                // Filter by distance and local filters
                 List<DocumentSnapshot> filteredDocs = [];
                 for (var doc in allDocs) {
                   final data = doc.data() as Map<String, dynamic>;
+                  
+                  if (_selectedGenders.isNotEmpty) {
+                    final gender = data['gender'] as String?;
+                    if (gender == null || !_selectedGenders.contains(gender)) {
+                      continue;
+                    }
+                  }
+
+                  if (_selectedLanguages.isNotEmpty) {
+                    final langs = List<String>.from(data['languages'] ?? []);
+                    bool hasLang = _selectedLanguages.any((l) => langs.contains(l));
+                    if (!hasLang) {
+                      continue;
+                    }
+                  }
+
                   final lat = (data['latitude'] as num?)?.toDouble();
                   final lng = (data['longitude'] as num?)?.toDouble();
                   
@@ -517,6 +571,73 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ElevatedExpansionCard extends StatefulWidget {
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
+  const _ElevatedExpansionCard({required this.title, required this.icon, required this.children});
+
+  @override
+  State<_ElevatedExpansionCard> createState() => _ElevatedExpansionCardState();
+}
+
+class _ElevatedExpansionCardState extends State<_ElevatedExpansionCard> {
+  bool _isExpanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            onExpansionChanged: (expanded) => setState(() => _isExpanded = expanded),
+            tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            leading: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).primaryColor.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(widget.icon, color: Theme.of(context).primaryColor, size: 28),
+            ),
+            title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+            trailing: AnimatedRotation(
+              turns: _isExpanded ? 0.125 : 0, // 45 degrees rotation for '+' icon
+              duration: const Duration(milliseconds: 200),
+              child: Icon(Icons.add, size: 32, color: Theme.of(context).primaryColor),
+            ),
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade50,
+                  border: Border(top: BorderSide(color: Colors.grey.shade200)),
+                ),
+                child: Column(children: widget.children),
+              )
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

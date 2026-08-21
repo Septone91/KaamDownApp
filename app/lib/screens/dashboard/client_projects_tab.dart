@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/jobs/create_job_post_screen.dart';
 import 'package:app/screens/jobs/job_detail_screen.dart';
+import 'package:app/services/job_draft_service.dart';
 
 class ClientProjectsTab extends StatefulWidget {
   const ClientProjectsTab({super.key});
@@ -15,12 +16,28 @@ class ClientProjectsTab extends StatefulWidget {
 
 class _ClientProjectsTabState extends State<ClientProjectsTab> {
   int _selectedSegment = 0; // 0 = Open Posts, 1 = Active Jobs, 2 = Job History
+  DraftJob? _localDraft;
+  final JobDraftService _draftService = JobDraftService();
 
-  void _routeToCreateJob() {
-    Navigator.push(
+  @override
+  void initState() {
+    super.initState();
+    _loadDraft();
+  }
+
+  Future<void> _loadDraft() async {
+    final draft = await _draftService.loadDraft();
+    setState(() {
+      _localDraft = draft;
+    });
+  }
+
+  void _routeToCreateJob() async {
+    await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const CreateJobPostScreen()),
     );
+    _loadDraft(); // refresh draft after returning
   }
 
   @override
@@ -30,7 +47,7 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
 
     List<String> statusFilters = ['open', 'denied'];
     if (_selectedSegment == 1) statusFilters = ['active'];
-    if (_selectedSegment == 2) statusFilters = ['complete'];
+    if (_selectedSegment == 2) statusFilters = ['completed'];
 
     return Column(
       children: [
@@ -77,7 +94,7 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
         ),
         Expanded(
           child: StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default')
+            stream: FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: '(default)')
                 .collection('jobs')
                 .where('clientId', isEqualTo: uid)
                 .where('status', whereIn: statusFilters)
@@ -90,7 +107,8 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
                 return Center(child: Text('Error: \${snapshot.error}'));
               }
               final docs = snapshot.data?.docs ?? [];
-              if (docs.isEmpty) {
+              
+              if (docs.isEmpty && (_selectedSegment != 0 || _localDraft == null)) {
                 return Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -109,10 +127,24 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
                   ),
                 );
               }
+              
+              int itemCount = docs.length;
+              if (_selectedSegment == 0 && _localDraft != null) {
+                itemCount += 1; // Add 1 for the draft
+              }
+
               return ListView.builder(
                 padding: const EdgeInsets.all(16.0),
-                itemCount: docs.length,
+                itemCount: itemCount,
                 itemBuilder: (context, index) {
+                  // Handle draft item
+                  if (_selectedSegment == 0 && _localDraft != null) {
+                    if (index == 0) {
+                      return _buildDraftCard();
+                    }
+                    index -= 1; // offset for the rest
+                  }
+
                   final data = docs[index].data() as Map<String, dynamic>;
                   return InkWell(
                     borderRadius: BorderRadius.circular(12),
@@ -146,7 +178,7 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: _getStatusColor(data['status']).withOpacity(0.1),
+                                    color: _getStatusColor(data['status']).withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -163,7 +195,7 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
                                   InkWell(
                                     borderRadius: BorderRadius.circular(20),
                                     onTap: () async {
-                                      await FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'default')
+                                      await FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: '(default)')
                                           .collection('jobs')
                                           .doc(docs[index].id)
                                           .update({'status': 'archived'});
@@ -201,11 +233,76 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
     );
   }
 
-  Color _getStatusColor(String? status) {
+    Color _getStatusColor(String? status) {
     if (status == 'denied') return Colors.red;
     if (status == 'active') return Colors.blue;
-    if (status == 'complete') return Colors.green;
+    if (status == 'completed') return Colors.green;
     return Colors.orange; // open
+  }
+
+  Widget _buildDraftCard() {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: _routeToCreateJob,
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: Colors.orange.shade200, width: 1),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      (_localDraft?.title?.isNotEmpty == true) ? _localDraft!.title! : 'Untitled Draft',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.orange),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'DRAFT',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.orange,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () async {
+                      await _draftService.clearDraft();
+                      _loadDraft();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.grey.shade100),
+                      child: const Icon(Icons.delete, size: 16, color: Colors.red),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text('Resume finishing your job post.', style: TextStyle(color: Colors.grey.shade700)),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildSegment(int index, String title) {

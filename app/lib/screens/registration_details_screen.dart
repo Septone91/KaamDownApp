@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
+import 'package:app/widgets/onboarding_progress_bar.dart';
 
 class RegistrationDetailsScreen extends StatefulWidget {
   const RegistrationDetailsScreen({super.key});
@@ -23,56 +24,11 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
   bool _isLoading = false;
 
   final List<String> _usStates = [
-    'AL',
-    'AK',
-    'AZ',
-    'AR',
-    'CA',
-    'CO',
-    'CT',
-    'DE',
-    'FL',
-    'GA',
-    'HI',
-    'ID',
-    'IL',
-    'IN',
-    'IA',
-    'KS',
-    'KY',
-    'LA',
-    'ME',
-    'MD',
-    'MA',
-    'MI',
-    'MN',
-    'MS',
-    'MO',
-    'MT',
-    'NE',
-    'NV',
-    'NH',
-    'NJ',
-    'NM',
-    'NY',
-    'NC',
-    'ND',
-    'OH',
-    'OK',
-    'OR',
-    'PA',
-    'RI',
-    'SC',
-    'SD',
-    'TN',
-    'TX',
-    'UT',
-    'VT',
-    'VA',
-    'WA',
-    'WV',
-    'WI',
-    'WY',
+    'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
+    'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD',
+    'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ',
+    'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC',
+    'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY',
   ];
 
   @override
@@ -84,7 +40,7 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit(bool isContractor) async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
@@ -96,7 +52,7 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
         city: _cityController.text.trim(),
         state: _selectedState!,
         zip: _zipController.text.trim(),
-        facebookUrl: _fbUrlController.text.trim(),
+        facebookUrl: isContractor ? '' : _fbUrlController.text.trim(), // Empty for contractor, populated in Bio screen
       );
       // Navigation is automatically handled by AuthWrapper in main.dart
       // when `profileCompleted` flips to true!
@@ -116,11 +72,13 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final isContractor = authProvider.userRole == 'contractor';
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Complete Profile'),
-        automaticallyImplyLeading:
-            false, // Prevent going back to Auth Screen manually
+        title: Text(isContractor ? 'User Profile' : 'Complete Profile'),
+        automaticallyImplyLeading: false, // Prevent going back to Auth Screen manually
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
@@ -129,6 +87,11 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              OnboardingProgressBar(
+                currentStep: 3,
+                totalSteps: isContractor ? 6 : 3,
+              ),
+              const SizedBox(height: 24),
               const Text(
                 'Almost done! We just need a few more details to set up your account.',
                 style: TextStyle(fontSize: 16, height: 1.4),
@@ -201,27 +164,28 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Facebook URL
-              TextFormField(
-                controller: _fbUrlController,
-                decoration: const InputDecoration(
-                  labelText: 'Facebook Profile URL',
-                  hintText: 'https://facebook.com/yourprofile',
+              // Facebook URL (Only for Host)
+              if (!isContractor)
+                TextFormField(
+                  controller: _fbUrlController,
+                  decoration: const InputDecoration(
+                    labelText: 'Facebook Profile URL',
+                    hintText: 'https://facebook.com/yourprofile',
+                  ),
+                  keyboardType: TextInputType.url,
+                  validator: (val) {
+                    if (val == null || val.isEmpty) return 'Required';
+                    if (!val.toLowerCase().contains('facebook.com')) {
+                      return 'Must be a valid Facebook URL';
+                    }
+                    return null;
+                  },
                 ),
-                keyboardType: TextInputType.url,
-                validator: (val) {
-                  if (val == null || val.isEmpty) return 'Required';
-                  if (!val.toLowerCase().contains('facebook.com')) {
-                    return 'Must be a valid Facebook URL';
-                  }
-                  return null;
-                },
-              ),
 
               const SizedBox(height: 48),
               ElevatedButton(
-                onPressed: _submit,
-                child: const Text('Complete Profile'),
+                onPressed: () => _submit(isContractor),
+                child: Text(isContractor ? 'Continue' : 'Complete Profile'),
               ),
               const SizedBox(height: 16),
               TextButton(

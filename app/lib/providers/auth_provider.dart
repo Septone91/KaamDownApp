@@ -9,7 +9,7 @@ class AuthProvider extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instanceFor(
     app: Firebase.app(),
-    databaseId: 'default',
+    databaseId: '(default)',
   );
 
   User? _user;
@@ -30,6 +30,9 @@ class AuthProvider extends ChangeNotifier {
   List<String> _skills = [];
   List<String> _portfolioUrls = [];
   bool _isAvailable = false;
+  String? _facebookUrl;
+  String? _gender;
+  List<String> _languages = [];
   
   double _averageRating = 0.0;
   int _reviewCount = 0;
@@ -52,6 +55,9 @@ class AuthProvider extends ChangeNotifier {
   List<String> get skills => _skills;
   List<String> get portfolioUrls => _portfolioUrls;
   bool get isAvailable => _isAvailable;
+  String? get facebookUrl => _facebookUrl;
+  String? get gender => _gender;
+  List<String> get languages => _languages;
 
   double get averageRating => _averageRating;
   int get reviewCount => _reviewCount;
@@ -94,6 +100,8 @@ class AuthProvider extends ChangeNotifier {
           _skills = List<String>.from(data['skills'] ?? []);
           _portfolioUrls = List<String>.from(data['portfolioUrls'] ?? []);
           _isAvailable = data['isAvailable'] ?? false;
+          _gender = data['gender'] as String?;
+          _languages = List<String>.from(data['languages'] ?? []);
           _averageRating = (data['averageRating'] as num?)?.toDouble() ?? 0.0;
           _reviewCount = (data['reviewCount'] as num?)?.toInt() ?? 0;
         }
@@ -144,6 +152,21 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> isEmailRegistered(String email) async {
+    try {
+      final querySnapshot = await _firestore
+          .collection('users')
+          .where('email', isEqualTo: email)
+          .limit(1)
+          .get();
+      return querySnapshot.docs.isNotEmpty;
+    } catch (e) {
+      // If we can't check due to rules or offline, we just return false
+      // and let Firebase Auth catch it later.
+      return false;
+    }
+  }
+
   Future<void> signUpWithEmail(
     String email,
     String password,
@@ -186,7 +209,7 @@ class AuthProvider extends ChangeNotifier {
     double? lat;
     double? lng;
     try {
-      List<Location> locations = await locationFromAddress("$city, $state $zip");
+      List<Location> locations = await locationFromAddress("$city, $state $zip").timeout(const Duration(seconds: 5));
       if (locations.isNotEmpty) {
         lat = locations.first.latitude;
         lng = locations.first.longitude;
@@ -211,7 +234,7 @@ class AuthProvider extends ChangeNotifier {
         if (lng != null) 'longitude': lng,
         'facebookUrl': facebookUrl,
         'profileCompleted': true,
-      });
+      }).timeout(const Duration(seconds: 10));
       _name = name;
       _city = city;
       _state = state;
@@ -244,7 +267,7 @@ class AuthProvider extends ChangeNotifier {
     double? lat;
     double? lng;
     try {
-      List<Location> locations = await locationFromAddress("$city, $state $zip");
+      List<Location> locations = await locationFromAddress("$city, $state $zip").timeout(const Duration(seconds: 5));
       if (locations.isNotEmpty) {
         lat = locations.first.latitude;
         lng = locations.first.longitude;
@@ -291,6 +314,58 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> updateHelperSkills({required List<String> skills}) async {
+    if (_user == null) return;
+    try {
+      await _firestore.collection('users').doc(_user!.uid).update({
+        'skills': skills,
+      }).timeout(const Duration(seconds: 10));
+      _skills = skills;
+      notifyListeners();
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> updateHelperBio({
+    required String bio,
+    required String facebookUrl,
+    required String gender,
+    required List<String> languages,
+  }) async {
+    if (_user == null) return;
+    try {
+      await _firestore.collection('users').doc(_user!.uid).update({
+        'bio': bio,
+        'facebookUrl': facebookUrl,
+        'gender': gender,
+        'languages': languages,
+      }).timeout(const Duration(seconds: 10));
+      _bio = bio;
+      _facebookUrl = facebookUrl;
+      _gender = gender;
+      _languages = languages;
+      notifyListeners();
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> updateHelperPortfolio({required List<String> portfolioUrls}) async {
+    if (_user == null) return;
+    try {
+      await _firestore.collection('users').doc(_user!.uid).update({
+        'portfolioUrls': portfolioUrls,
+        'helperProfileCompleted': true,
+      }).timeout(const Duration(seconds: 10));
+      _portfolioUrls = portfolioUrls;
+      _helperProfileCompleted = true;
+      notifyListeners();
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
   Future<void> updateHelperProfileDetails({
     required String bio,
     required List<String> skills,
@@ -303,7 +378,7 @@ class AuthProvider extends ChangeNotifier {
         'skills': skills,
         'portfolioUrls': portfolioUrls,
         'helperProfileCompleted': true,
-      });
+      }).timeout(const Duration(seconds: 10));
       _bio = bio;
       _skills = skills;
       _portfolioUrls = portfolioUrls;
@@ -335,6 +410,8 @@ class AuthProvider extends ChangeNotifier {
               'longitude': _longitude,
               'bio': _bio,
               'skills': _skills,
+              'gender': _gender,
+              'languages': _languages,
               'averageRating': _averageRating,
               'reviewCount': _reviewCount,
               'timestamp': FieldValue.serverTimestamp(),
@@ -413,6 +490,8 @@ class AuthProvider extends ChangeNotifier {
       _skills = [];
       _portfolioUrls = [];
       _isAvailable = false;
+      _gender = null;
+      _languages = [];
       _averageRating = 0.0;
       _reviewCount = 0;
       

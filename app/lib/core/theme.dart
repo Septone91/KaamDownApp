@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color primaryColor = Color(0xFF80AA50);
-  static const Color backgroundColor = Color(0xFFF5F7FA);
-  static const Color cardColor = Colors.white;
+  static const Color primaryColor = Color(0xFF7A8B6B); // Dusty Olive
+  static const Color secondaryColor = Color(0xFFC8795A); // Muted Terracotta
+  static const Color backgroundColor = Color(0xFFF9F2EE); // 10% Terracotta on White
+  static const Color cardColor = Color(0xFFF2F6EC);
   static const Color textPrimaryColor = Color(0xFF2D3142);
   static const Color textSecondaryColor = Color(0xFF9094A6);
+  static final Color splashColor = Colors.black.withValues(alpha: 0.08);
 
   static ThemeData get theme {
     return ThemeData(
       primaryColor: primaryColor,
       scaffoldBackgroundColor: backgroundColor,
+      cardColor: cardColor,
+      cardTheme: const CardThemeData(color: cardColor),
+      splashColor: splashColor,
+      highlightColor: splashColor, // Unified minimalist interaction state
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -25,7 +31,8 @@ class AppTheme {
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryColor,
         primary: primaryColor,
-        background: backgroundColor,
+        secondary: secondaryColor,
+        surface: backgroundColor,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(

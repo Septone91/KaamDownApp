@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/legal_agreements_screen.dart';
+import 'package:app/widgets/onboarding_progress_bar.dart';
 
 class AuthScreen extends StatefulWidget {
   final String role; // 'client' or 'contractor'
@@ -38,6 +39,44 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
+  void _showEmailInUseDialog(String rawError) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Account Already Exists'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'An account with this email address is already registered. Would you like to login instead?',
+            ),
+            if (rawError.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              const Text('Error Details:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              Text(rawError, style: const TextStyle(color: Colors.red, fontSize: 12)),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(), // Close message
+            child: const Text('OK'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(ctx).pop(); // Close message
+              setState(() {
+                _isLogin = true; // Switch to login screen
+              });
+            },
+            child: const Text('Login'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -55,12 +94,24 @@ class _AuthScreenState extends State<AuthScreen> {
           Navigator.of(context).popUntil((route) => route.isFirst);
         }
       } else {
+        setState(() => _isLoading = true);
+        final bool isRegistered = await authProvider.isEmailRegistered(_emailController.text);
+        setState(() => _isLoading = false);
+
         if (!mounted) return;
+
+        if (isRegistered) {
+          _showEmailInUseDialog('Firestore: Email found in users collection.');
+          return;
+        }
+
         // New user registration -> MUST agree to terms first
         final agreed = await Navigator.push<bool>(
           context,
           MaterialPageRoute(
             builder: (agreementContext) => LegalAgreementsScreen(
+              currentStep: 2,
+              totalSteps: widget.role == 'contractor' ? 6 : 3,
               onAccepted: () {
                 Navigator.pop(agreementContext, true);
               },
@@ -70,13 +121,22 @@ class _AuthScreenState extends State<AuthScreen> {
 
         if (agreed == true && mounted) {
           setState(() => _isLoading = true);
-          await authProvider.signUpWithEmail(
-            _emailController.text,
-            _passwordController.text,
-            widget.role,
-          );
-          if (mounted) {
-            Navigator.of(context).popUntil((route) => route.isFirst);
+          try {
+            await authProvider.signUpWithEmail(
+              _emailController.text,
+              _passwordController.text,
+              widget.role,
+            );
+            if (mounted) {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            }
+          } catch (e) {
+            setState(() => _isLoading = false);
+            if (e.toString().contains('email-already-in-use')) {
+              _showEmailInUseDialog(e.toString());
+            } else {
+              rethrow; // Pass down to the outer catch block
+            }
           }
         }
       }
@@ -115,6 +175,12 @@ class _AuthScreenState extends State<AuthScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (!_isLogin)
+                  OnboardingProgressBar(
+                    currentStep: 1,
+                    totalSteps: widget.role == 'contractor' ? 6 : 3,
+                  ),
+                if (!_isLogin) const SizedBox(height: 24),
                 Text(
                   _isLogin
                       ? (widget.role.isEmpty ? 'Log in to your account' : 'Log in to your $_displayRole account')
