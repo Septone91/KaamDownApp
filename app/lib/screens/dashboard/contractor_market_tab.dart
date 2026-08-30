@@ -261,36 +261,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                     alignment: Alignment.centerRight,
                     child: Row(
                       children: [
-                        StreamBuilder<QuerySnapshot>(
-                          stream: db
-                              .collection('users')
-                              .doc(authProvider.user?.uid)
-                              .collection('notifications')
-                              .where('read', isEqualTo: false)
-                              .snapshots(),
-                          builder: (context, snapshot) {
-                            int unreadCount = snapshot.hasData
-                                ? snapshot.data!.docs.length
-                                : 0;
-                            return Badge(
-                              isLabelVisible: unreadCount > 0,
-                              label: Text('$unreadCount'),
-                              child: IconButton(
-                                icon: const Icon(Icons.notifications_outlined),
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          const NotificationsScreen(),
-                                    ),
-                                  );
-                                },
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(width: 8),
+
                         Badge(
                           isLabelVisible: _maxDistance < 100,
                           label: const Text('1'),

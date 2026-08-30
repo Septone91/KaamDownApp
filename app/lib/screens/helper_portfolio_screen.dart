@@ -89,8 +89,7 @@ class _HelperPortfolioScreenState extends State<HelperPortfolioScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Portfolio'),
-        automaticallyImplyLeading: false,
+        title: const Text('Portfolio & References'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),

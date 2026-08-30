@@ -140,12 +140,15 @@ class _JobReviewScreenState extends State<JobReviewScreen> {
           updateData['isReviewed'] = true;
         }
 
+        final String reviewCountField = widget.isClient ? 'contractorReviewCount' : 'clientReviewCount';
+        final String averageRatingField = widget.isClient ? 'contractorRating' : 'clientRating';
+
         double newAvg = 0.0;
         int newCount = 0;
         if (userDoc.exists) {
           final userData = userDoc.data()!;
-          final currentCount = (userData['reviewCount'] as num?)?.toInt() ?? 0;
-          final currentAvg = (userData['averageRating'] as num?)?.toDouble() ?? 0.0;
+          final currentCount = (userData[reviewCountField] as num?)?.toInt() ?? 0;
+          final currentAvg = (userData[averageRatingField] as num?)?.toDouble() ?? 0.0;
 
           newCount = currentCount + 1;
           newAvg = ((currentAvg * currentCount) + reviewAvg) / newCount;
@@ -156,15 +159,15 @@ class _JobReviewScreenState extends State<JobReviewScreen> {
 
         if (userDoc.exists) {
           transaction.update(userRef, {
-            'reviewCount': newCount,
-            'averageRating': newAvg,
+            reviewCountField: newCount,
+            averageRatingField: newAvg,
           });
         }
 
         if (availableDoc != null && availableDoc.exists && availableRef != null) {
           transaction.update(availableRef, {
-            'reviewCount': newCount,
-            'averageRating': newAvg,
+            reviewCountField: newCount,
+            averageRatingField: newAvg,
           });
         }
       });

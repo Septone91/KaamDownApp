@@ -41,7 +41,10 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
       // History
       query = query
           .where('assignedContractorId', isEqualTo: uid)
-          .where('status', isEqualTo: 'completed');
+          .where(Filter.or(
+            Filter('status', isEqualTo: 'completed'),
+            Filter('contractorReviewStatus', isEqualTo: 'completed'),
+          ));
     }
 
     return Column(
@@ -73,7 +76,15 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
               if (snapshot.hasError) {
                 return Center(child: Text('Error: ${snapshot.error}'));
               }
-              final docs = snapshot.data?.docs ?? [];
+              var docs = snapshot.data?.docs ?? [];
+              
+              if (_selectedSegment == 1) {
+                docs = docs.where((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  return data['contractorReviewStatus'] != 'completed';
+                }).toList();
+              }
+
               if (docs.isEmpty) {
                 return Center(
                   child: Column(

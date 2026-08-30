@@ -86,9 +86,8 @@ class _AuthScreenState extends State<AuthScreen> {
       if (_isLogin) {
         setState(() => _isLoading = true);
         await authProvider.signInWithEmail(
-          _emailController.text,
-          _passwordController.text,
-          widget.role,
+          _emailController.text.trim(),
+          _passwordController.text.trim(),
         );
         if (mounted) {
           Navigator.of(context).popUntil((route) => route.isFirst);

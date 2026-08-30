@@ -98,7 +98,6 @@ class _HelperSkillsScreenState extends State<HelperSkillsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Skills & Expertise'),
-        automaticallyImplyLeading: false,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),

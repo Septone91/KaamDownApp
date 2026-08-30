@@ -10,6 +10,7 @@ import 'package:app/screens/dashboard/helper_detail_screen.dart';
 import 'package:app/screens/jobs/job_review_screen.dart';
 import 'package:app/screens/dashboard/user_reviews_screen.dart';
 import 'package:intl/intl.dart';
+import 'package:geolocator/geolocator.dart';
 
 class JobDetailScreen extends StatelessWidget {
   final String jobId;
@@ -104,23 +105,62 @@ class JobDetailScreen extends StatelessWidget {
                         ),
                         if (uid == data['clientId'] &&
                             data['status'] != 'completed' &&
-                            data['status'] != 'archived')
-                          IconButton(
-                            icon: const Icon(
-                              Icons.edit,
-                              color: Colors.blueAccent,
-                            ),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => CreateJobPostScreen(
-                                    existingJobId: jobId,
-                                    existingJobData: data,
-                                  ),
+                            data['status'] != 'archived' &&
+                            data['clientReviewStatus'] != 'completed' &&
+                            data['contractorReviewStatus'] != 'completed')
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.edit,
+                                  color: Colors.blueAccent,
                                 ),
-                              );
-                            },
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => CreateJobPostScreen(
+                                        existingJobId: jobId,
+                                        existingJobData: data,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete,
+                                  color: Colors.redAccent,
+                                ),
+                                onPressed: () async {
+                                  final confirm = await showDialog<bool>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      title: const Text('Delete Job'),
+                                      content: const Text('Are you sure you want to delete this job? This action cannot be undone.'),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(ctx, false),
+                                          child: const Text('Cancel'),
+                                        ),
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(ctx, true),
+                                          child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  
+                                  if (confirm == true) {
+                                    await db.collection('jobs').doc(jobId).delete();
+                                    if (context.mounted) {
+                                      Navigator.pop(context);
+                                    }
+                                  }
+                                },
+                              ),
+                            ],
                           ),
                       ],
                     ),
@@ -192,6 +232,7 @@ class JobDetailScreen extends StatelessWidget {
                                   builder: (_) => UserReviewsScreen(
                                     userId: data['clientId'],
                                     userName: clientName,
+                                    isForHost: true,
                                   ),
                                 ),
                               );
@@ -375,10 +416,27 @@ class JobDetailScreen extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: 24),
-                    _buildDetailRow(
-                      Icons.location_on,
-                      'Location',
-                      "${data['city'] ?? ''}, ${data['state'] ?? ''} ${data['zip'] ?? ''}",
+                    Builder(
+                      builder: (context) {
+                        String locationText = "${data['city'] ?? ''}, ${data['state'] ?? ''} ${data['zip'] ?? ''}";
+                        final jobLat = (data['latitude'] as num?)?.toDouble();
+                        final jobLng = (data['longitude'] as num?)?.toDouble();
+                        if (authProvider.latitude != null && authProvider.longitude != null && jobLat != null && jobLng != null) {
+                          final double distanceInMeters = Geolocator.distanceBetween(
+                            authProvider.latitude!,
+                            authProvider.longitude!,
+                            jobLat,
+                            jobLng,
+                          );
+                          final double distanceInMiles = distanceInMeters / 1609.34;
+                          locationText += ' (${distanceInMiles.toStringAsFixed(1)} miles away)';
+                        }
+                        return _buildDetailRow(
+                          Icons.location_on,
+                          'Location',
+                          locationText,
+                        );
+                      }
                     ),
                     const SizedBox(height: 16),
                     _buildDetailRow(
@@ -394,6 +452,22 @@ class JobDetailScreen extends StatelessWidget {
                           ? 'Quote Needed'
                           : "${data['budgetAmount'] ?? 0} (${data['budgetType'] ?? ''})",
                     ),
+                    if (data['preferredLanguages'] != null && (data['preferredLanguages'] as List).isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      _buildDetailRow(
+                        Icons.language,
+                        'Language Preference',
+                        (data['preferredLanguages'] as List).join(', '),
+                      ),
+                    ],
+                    if (data['preferredGender'] != null && data['preferredGender'] != 'Either') ...[
+                      const SizedBox(height: 16),
+                      _buildDetailRow(
+                        data['preferredGender'] == 'Male' ? Icons.male : (data['preferredGender'] == 'Female' ? Icons.female : Icons.people),
+                        'Gender Preference',
+                        data['preferredGender'],
+                      ),
+                    ],
                     const SizedBox(height: 32),
                     if (data['status'] == 'active' &&
                         (uid == data['clientId'] ||
@@ -792,10 +866,13 @@ class JobDetailScreen extends StatelessWidget {
                         ),
                         title: Row(
                           children: [
-                            Text(
-                              contractorName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
+                            Flexible(
+                              child: Text(
+                                contractorName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             const SizedBox(width: 8),

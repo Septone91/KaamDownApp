@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/jobs/create_job_post_screen.dart';
 import 'package:app/screens/dashboard/user_reviews_screen.dart';
 
@@ -92,6 +94,7 @@ class HelperDetailScreen extends StatelessWidget {
                                   builder: (_) => UserReviewsScreen(
                                     userId: helperId,
                                     userName: name,
+                                    isForHost: false,
                                   ),
                                 ),
                               );
@@ -175,25 +178,26 @@ class HelperDetailScreen extends StatelessWidget {
                   );
                 },
               ),
-            ],
+              ],
             const SizedBox(height: 48),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => CreateJobPostScreen(
-                      privateContractorId: helperId,
-                      privateContractorName: name,
+            if (Provider.of<AuthProvider>(context).user?.uid != helperId)
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CreateJobPostScreen(
+                        privateContractorId: helperId,
+                        privateContractorName: name,
+                      ),
                     ),
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                child: const Text('Hire Helper', style: TextStyle(fontSize: 16)),
               ),
-              child: const Text('Hire Helper', style: TextStyle(fontSize: 16)),
-            ),
           ],
         ),
       ),

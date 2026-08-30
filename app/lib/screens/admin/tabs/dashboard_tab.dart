@@ -100,6 +100,7 @@ class _DashboardTabState extends State<DashboardTab> {
       onRefresh: _fetchDashboardData,
       child: GridView.count(
         crossAxisCount: 2,
+        childAspectRatio: 1.4,
         padding: const EdgeInsets.all(16),
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,

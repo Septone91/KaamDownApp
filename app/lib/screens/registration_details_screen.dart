@@ -73,12 +73,17 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
     }
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final isContractor = authProvider.userRole == 'contractor';
+    final isContractor = authProvider.activeMode == 'contractor';
 
     return Scaffold(
       appBar: AppBar(
         title: Text(isContractor ? 'User Profile' : 'Complete Profile'),
-        automaticallyImplyLeading: false, // Prevent going back to Auth Screen manually
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            Provider.of<AuthProvider>(context, listen: false).signOut();
+          },
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
@@ -155,7 +160,7 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       validator: (val) {
                         if (val == null || val.isEmpty) return 'Required';
-                        if (val.length < 5) return 'Invalid Zip';
+                        if (val.length != 5) return 'Invalid Zip';
                         return null;
                       },
                     ),

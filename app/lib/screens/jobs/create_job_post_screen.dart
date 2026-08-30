@@ -8,6 +8,7 @@ import 'package:app/providers/category_provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:app/services/job_draft_service.dart';
+import 'package:app/utils/location_utils.dart';
 
 class CreateJobPostScreen extends StatefulWidget {
   final String? existingJobId;
@@ -209,13 +210,21 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
     double? lat;
     double? lng;
     try {
-      List<Location> locations = await locationFromAddress("$_city, $_state $_zip");
-      if (locations.isNotEmpty) {
-        lat = locations.first.latitude;
-        lng = locations.first.longitude;
-      }
+      final loc = await LocationUtils.validateAndGeocodeAddress(
+        city: _city,
+        state: _state,
+        zip: _zip,
+      );
+      lat = loc.latitude;
+      lng = loc.longitude;
     } catch (e) {
-      debugPrint("Geocoding failed: $e. Proceeding without coordinates.");
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+        );
+      }
+      return;
     }
 
     try {
@@ -269,7 +278,7 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
         if (widget.privateContractorId != null) {
           await db.collection('users').doc(widget.privateContractorId).collection('notifications').add({
             'title': 'Private Job Invitation',
-            'message': '\${authProvider.name ?? "A client"} has invited you to a private job.',
+            'message': '${authProvider.name ?? "A client"} has invited you to a private job.',
             'type': 'private_job_invite',
             'jobId': newJobRef.id,
             'read': false,
@@ -420,7 +429,7 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(_category!, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
-                    const Icon(Icons.check_circle, color: Colors.white),
+                    const Icon(Icons.arrow_back, color: Colors.white),
                   ]
                 ),
               ),
@@ -598,7 +607,11 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
                   child: TextFormField(
                     controller: _zipController,
                     decoration: const InputDecoration(labelText: 'ZIP'),
-                    validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Required';
+                      if (val.trim().length != 5 || int.tryParse(val.trim()) == null) return 'Must be 5 digits';
+                      return null;
+                    },
                     onChanged: (val) { _zip = val; _saveDraft(); },
                     onSaved: (val) => _zip = val!.trim(),
                   ),

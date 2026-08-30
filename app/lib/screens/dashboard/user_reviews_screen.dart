@@ -6,11 +6,13 @@ import 'package:intl/intl.dart';
 class UserReviewsScreen extends StatefulWidget {
   final String userId;
   final String userName;
+  final bool isForHost;
 
   const UserReviewsScreen({
     super.key,
     required this.userId,
     required this.userName,
+    required this.isForHost,
   });
 
   @override
@@ -34,7 +36,11 @@ class _UserReviewsScreenState extends State<UserReviewsScreen> {
         .orderBy('createdAt', descending: true)
         .get();
 
-    return snapshot.docs.map((doc) => doc.data()).toList();
+    final docs = snapshot.docs.map((doc) => doc.data()).toList();
+    return docs.where((data) {
+      final isClientReviewing = data['isClientReviewingContractor'] as bool? ?? false;
+      return isClientReviewing == !widget.isForHost;
+    }).toList();
   }
 
   Map<String, double> _calculateAverages(List<Map<String, dynamic>> reviews) {

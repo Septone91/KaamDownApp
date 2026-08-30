@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:app/screens/dashboard/user_reviews_screen.dart';
 import 'package:app/screens/dashboard/privacy_security_screen.dart';
 import 'package:app/screens/dashboard/help_support_screen.dart';
+import 'package:app/screens/helper_skills_screen.dart';
 
 class ClientProfileTab extends StatefulWidget {
   const ClientProfileTab({super.key});
@@ -108,6 +109,14 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
               final state = stateController.text.trim();
               final zip = zipController.text.trim();
               if (city.isNotEmpty && state.isNotEmpty && zip.isNotEmpty) {
+                if (zip.length != 5 || int.tryParse(zip) == null) {
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(content: Text('Zip Code must be a 5-digit number')),
+                    );
+                  }
+                  return;
+                }
                 try {
                   final authProvider = Provider.of<AuthProvider>(context, listen: false);
                   await authProvider.updateLocation(city, state, zip);
@@ -251,6 +260,7 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
               },
             ),
             const SizedBox(height: 16),
+
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Container(
@@ -262,12 +272,12 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
                 child: const Icon(Icons.star, color: Colors.amber),
               ),
               title: Text(
-                'Rating',
+                'Rating (Host)',
                 style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
               ),
               subtitle: Text(
-                authProvider.reviewCount > 0
-                    ? '${authProvider.averageRating.toStringAsFixed(1)} (${authProvider.reviewCount} reviews)'
+                authProvider.clientReviewCount > 0
+                    ? '${authProvider.clientRating.toStringAsFixed(1)} (${authProvider.clientReviewCount} reviews)'
                     : 'No reviews yet',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
@@ -284,6 +294,7 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
                       builder: (_) => UserReviewsScreen(
                         userId: authProvider.user!.uid,
                         userName: authProvider.name ?? 'User',
+                        isForHost: true,
                       ),
                     ),
                   );
@@ -292,6 +303,26 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
             ),
             const SizedBox(height: 32),
             const Divider(),
+            const SizedBox(height: 16),
+            Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).primaryColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: ListTile(
+                leading: Icon(Icons.handyman, color: Theme.of(context).primaryColor),
+                title: const Text('Switch to Helper Mode', style: TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: const Text('Offer your skills and earn'),
+                trailing: const Icon(Icons.swap_horiz, size: 28),
+                onTap: () async {
+                  if (!authProvider.helperProfileCompleted) {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const HelperSkillsScreen()));
+                  } else {
+                    await authProvider.switchMode('contractor');
+                  }
+                },
+              ),
+            ),
             const SizedBox(height: 16),
             _buildActionItem(
               context,

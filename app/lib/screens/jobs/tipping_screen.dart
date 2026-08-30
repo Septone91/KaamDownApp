@@ -70,10 +70,13 @@ class _TippingScreenState extends State<TippingScreen> {
           actionsAlignment: MainAxisAlignment.center,
           actions: [
             ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 14.0),
+              ),
               onPressed: () {
                 Navigator.of(context).popUntil((route) => route.isFirst);
               },
-              child: const Text('Return Home'),
+              child: const Text('Return Home', style: TextStyle(fontSize: 16)),
             ),
           ],
         );
@@ -175,7 +178,7 @@ class _TippingScreenState extends State<TippingScreen> {
                       Text('\$20', style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold)),
                     ],
                   ),
-                  const Spacer(),
+                  const Spacer(flex: 2),
                   ElevatedButton(
                     onPressed: _isProcessing ? null : _processTip,
                     style: ElevatedButton.styleFrom(

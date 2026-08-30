@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:app/utils/location_utils.dart';
 
 class AuthProvider extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -13,7 +14,7 @@ class AuthProvider extends ChangeNotifier {
   );
 
   User? _user;
-  String? _userRole; // 'client' or 'contractor'
+  String? _activeMode; // 'client' or 'contractor'
   bool _profileCompleted = false;
   bool _isAdmin = false;
 
@@ -34,11 +35,13 @@ class AuthProvider extends ChangeNotifier {
   String? _gender;
   List<String> _languages = [];
   
-  double _averageRating = 0.0;
-  int _reviewCount = 0;
+  double _clientRating = 0.0;
+  int _clientReviewCount = 0;
+  double _contractorRating = 0.0;
+  int _contractorReviewCount = 0;
 
   User? get user => _user;
-  String? get userRole => _userRole;
+  String? get activeMode => _activeMode;
   bool get profileCompleted => _profileCompleted;
   bool get isAdmin => _isAdmin;
   bool get isAuthenticated => _user != null;
@@ -59,8 +62,10 @@ class AuthProvider extends ChangeNotifier {
   String? get gender => _gender;
   List<String> get languages => _languages;
 
-  double get averageRating => _averageRating;
-  int get reviewCount => _reviewCount;
+  double get clientRating => _clientRating;
+  int get clientReviewCount => _clientReviewCount;
+  double get contractorRating => _contractorRating;
+  int get contractorReviewCount => _contractorReviewCount;
 
   AuthProvider() {
     _auth.authStateChanges().listen(_onAuthStateChanged);
@@ -71,21 +76,21 @@ class AuthProvider extends ChangeNotifier {
     if (user != null) {
       final tokenResult = await user.getIdTokenResult(true);
       _isAdmin = tokenResult.claims?['admin'] == true;
-      await _fetchUserRole(user.uid);
+      await _fetchUserData(user.uid);
     } else {
-      _userRole = null;
+      _activeMode = null;
       _isAdmin = false;
     }
     notifyListeners();
   }
 
-  Future<void> _fetchUserRole(String uid) async {
+  Future<void> _fetchUserData(String uid) async {
     try {
       final doc = await _firestore.collection('users').doc(uid).get();
       if (doc.exists) {
         final data = doc.data();
         if (data != null) {
-          _userRole = data['role'] as String?;
+          _activeMode = data['activeMode'] as String?;
           _profileCompleted = data['profileCompleted'] ?? false;
           _name = data['name'] as String?;
           _city = data['city'] as String?;
@@ -97,13 +102,16 @@ class AuthProvider extends ChangeNotifier {
 
           _helperProfileCompleted = data['helperProfileCompleted'] ?? false;
           _bio = data['bio'] as String?;
+          _facebookUrl = data['facebookUrl'] as String?;
           _skills = List<String>.from(data['skills'] ?? []);
           _portfolioUrls = List<String>.from(data['portfolioUrls'] ?? []);
           _isAvailable = data['isAvailable'] ?? false;
           _gender = data['gender'] as String?;
           _languages = List<String>.from(data['languages'] ?? []);
-          _averageRating = (data['averageRating'] as num?)?.toDouble() ?? 0.0;
-          _reviewCount = (data['reviewCount'] as num?)?.toInt() ?? 0;
+          _clientRating = (data['clientRating'] as num?)?.toDouble() ?? 0.0;
+          _clientReviewCount = (data['clientReviewCount'] as num?)?.toInt() ?? 0;
+          _contractorRating = (data['contractorRating'] as num?)?.toDouble() ?? 0.0;
+          _contractorReviewCount = (data['contractorReviewCount'] as num?)?.toInt() ?? 0;
         }
       } else {
         if (!_isAdmin) {
@@ -122,31 +130,12 @@ class AuthProvider extends ChangeNotifier {
   Future<void> signInWithEmail(
     String email,
     String password,
-    String expectedRole,
   ) async {
     try {
-      final credential = await _auth.signInWithEmailAndPassword(
+      await _auth.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
-
-      // Verify role matches only if specific explicit restriction is requested
-      final userDoc = await _firestore
-          .collection('users')
-          .doc(credential.user!.uid)
-          .get()
-          .timeout(
-            const Duration(seconds: 10),
-            onTimeout: () {
-              throw Exception(
-                "Could not verify user role. Server unreachable.",
-              );
-            },
-          );
-      if (expectedRole.isNotEmpty && userDoc.exists && userDoc.data()?['role'] != expectedRole) {
-        await _auth.signOut();
-        throw Exception("Invalid role for this account.");
-      }
     } catch (e) {
       throw Exception(e.toString());
     }
@@ -170,7 +159,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> signUpWithEmail(
     String email,
     String password,
-    String role,
+    String initialMode,
   ) async {
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
@@ -180,20 +169,37 @@ class AuthProvider extends ChangeNotifier {
 
       _firestore.collection('users').doc(credential.user!.uid).set({
         'email': email,
-        'role': role,
+        'activeMode': initialMode,
         'profileCompleted': false,
         'helperProfileCompleted': false,
         'isAvailable': false,
+        'clientRating': 0.0,
+        'clientReviewCount': 0,
+        'contractorRating': 0.0,
+        'contractorReviewCount': 0,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
-      _userRole = role;
+      _activeMode = initialMode;
       _profileCompleted = false;
       _helperProfileCompleted = false;
       _isAvailable = false;
       notifyListeners();
     } catch (e) {
       throw Exception(e.toString());
+    }
+  }
+
+  Future<void> switchMode(String targetMode) async {
+    if (_activeMode == targetMode) return;
+    _activeMode = targetMode;
+    notifyListeners();
+    
+    // Persist preference to Firestore
+    if (_user != null) {
+      await _firestore.collection('users').doc(_user!.uid).update({
+        'activeMode': targetMode,
+      });
     }
   }
 
@@ -209,19 +215,15 @@ class AuthProvider extends ChangeNotifier {
     double? lat;
     double? lng;
     try {
-      List<Location> locations = await locationFromAddress("$city, $state $zip").timeout(const Duration(seconds: 5));
-      if (locations.isNotEmpty) {
-        lat = locations.first.latitude;
-        lng = locations.first.longitude;
-      } else {
-        debugPrint('Could not find location for the provided address, using fallback.');
-        lat = 0.0;
-        lng = 0.0;
-      }
+      final loc = await LocationUtils.validateAndGeocodeAddress(
+        city: city,
+        state: state,
+        zip: zip,
+      );
+      lat = loc.latitude;
+      lng = loc.longitude;
     } catch (e) {
-      debugPrint("Geocoding failed: $e. Using fallback coordinates.");
-      lat = 0.0;
-      lng = 0.0;
+      throw Exception(e.toString().replaceAll('Exception: ', ''));
     }
 
     try {
@@ -267,19 +269,15 @@ class AuthProvider extends ChangeNotifier {
     double? lat;
     double? lng;
     try {
-      List<Location> locations = await locationFromAddress("$city, $state $zip").timeout(const Duration(seconds: 5));
-      if (locations.isNotEmpty) {
-        lat = locations.first.latitude;
-        lng = locations.first.longitude;
-      } else {
-        debugPrint('Could not find location for the provided address, using fallback.');
-        lat = 0.0;
-        lng = 0.0;
-      }
+      final loc = await LocationUtils.validateAndGeocodeAddress(
+        city: city,
+        state: state,
+        zip: zip,
+      );
+      lat = loc.latitude;
+      lng = loc.longitude;
     } catch (e) {
-      debugPrint("Geocoding failed: $e. Using fallback coordinates.");
-      lat = 0.0;
-      lng = 0.0;
+      throw Exception(e.toString().replaceAll('Exception: ', ''));
     }
 
     try {
@@ -321,6 +319,19 @@ class AuthProvider extends ChangeNotifier {
         'skills': skills,
       }).timeout(const Duration(seconds: 10));
       _skills = skills;
+      notifyListeners();
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> updateBioOnly(String newBio) async {
+    if (_user == null) return;
+    try {
+      await _firestore.collection('users').doc(_user!.uid).update({
+        'bio': newBio,
+      }).timeout(const Duration(seconds: 10));
+      _bio = newBio;
       notifyListeners();
     } catch (e) {
       throw Exception(e.toString());
@@ -412,8 +423,8 @@ class AuthProvider extends ChangeNotifier {
               'skills': _skills,
               'gender': _gender,
               'languages': _languages,
-              'averageRating': _averageRating,
-              'reviewCount': _reviewCount,
+              'contractorRating': _contractorRating,
+              'contractorReviewCount': _contractorReviewCount,
               'timestamp': FieldValue.serverTimestamp(),
             });
       } else {
@@ -475,7 +486,7 @@ class AuthProvider extends ChangeNotifier {
       } catch (_) {}
 
       _user = null;
-      _userRole = null;
+      _activeMode = null;
       _isAdmin = false;
       _profileCompleted = false;
       _name = null;
@@ -492,8 +503,10 @@ class AuthProvider extends ChangeNotifier {
       _isAvailable = false;
       _gender = null;
       _languages = [];
-      _averageRating = 0.0;
-      _reviewCount = 0;
+      _clientRating = 0.0;
+      _clientReviewCount = 0;
+      _contractorRating = 0.0;
+      _contractorReviewCount = 0;
       
       notifyListeners();
     } catch (e) {

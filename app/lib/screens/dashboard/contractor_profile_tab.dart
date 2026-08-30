@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:app/screens/dashboard/user_reviews_screen.dart';
 import 'package:app/screens/dashboard/privacy_security_screen.dart';
 import 'package:app/screens/dashboard/help_support_screen.dart';
+import 'package:app/screens/dashboard/edit_bio_screen.dart';
 
 class ContractorProfileTab extends StatefulWidget {
   const ContractorProfileTab({super.key});
@@ -110,6 +111,14 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
               final state = stateController.text.trim();
               final zip = zipController.text.trim();
               if (city.isNotEmpty && state.isNotEmpty && zip.isNotEmpty) {
+                if (zip.length != 5 || int.tryParse(zip) == null) {
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(content: Text('Zip Code must be a 5-digit number')),
+                    );
+                  }
+                  return;
+                }
                 try {
                   final authProvider = Provider.of<AuthProvider>(context, listen: false);
                   await authProvider.updateLocation(city, state, zip);
@@ -410,6 +419,7 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
                         builder: (_) => UserReviewsScreen(
                           userId: authProvider.user!.uid,
                           userName: authProvider.name ?? 'Helper',
+                          isForHost: false,
                         ),
                       ),
                     );
@@ -423,8 +433,8 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
                       const Icon(Icons.star, color: Colors.amber, size: 20),
                       const SizedBox(width: 4),
                       Text(
-                        authProvider.reviewCount > 0 
-                            ? '${authProvider.averageRating.toStringAsFixed(1)} (${authProvider.reviewCount} reviews)'
+                        authProvider.contractorReviewCount > 0 
+                            ? '${authProvider.contractorRating.toStringAsFixed(1)} (${authProvider.contractorReviewCount} reviews)'
                             : 'No reviews yet',
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
                       ),
@@ -434,7 +444,13 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
               ),
             ),
             const SizedBox(height: 32),
-            _buildSectionHeader('Bio', Icons.info_outline, actionText: 'Edit', onAction: () {}),
+
+            _buildSectionHeader('Bio', Icons.info_outline, actionText: 'Edit', onAction: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const EditBioScreen()),
+              );
+            }),
             const SizedBox(height: 8),
             Text(bio, style: const TextStyle(height: 1.5)),
             const SizedBox(height: 32),
@@ -493,6 +509,22 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
               ),
             const SizedBox(height: 32),
             const Divider(),
+            const SizedBox(height: 16),
+            Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).primaryColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: ListTile(
+                leading: Icon(Icons.person, color: Theme.of(context).primaryColor),
+                title: const Text('Switch to Host Mode', style: TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: const Text('Post tasks and hire helpers'),
+                trailing: const Icon(Icons.swap_horiz, size: 28),
+                onTap: () async {
+                  await authProvider.switchMode('client');
+                },
+              ),
+            ),
             const SizedBox(height: 16),
             ListTile(
               contentPadding: EdgeInsets.zero,

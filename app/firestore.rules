@@ -8,11 +8,15 @@ service cloud.firestore {
     }
     
     function isAdmin() {
-      return isAuthenticated() && request.auth.token.admin == true;
+      return isAuthenticated() && (request.auth.token.admin == true || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
     }
     
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isActiveUser() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('status', 'active') != 'suspended';
     }
 
     // Default deny
@@ -23,27 +27,57 @@ service cloud.firestore {
     // Users Collection
     match /users/{userId} {
       allow read: if isAuthenticated();
-      allow write: if isOwner(userId) || isAdmin();
+      allow create, delete: if isOwner(userId) || isAdmin();
+      // Allow users to update their own profile, or admins.
+      // Also allow others to update ONLY the review ratings when submitting a review.
+      allow update: if isOwner(userId) || isAdmin() || (
+        isAuthenticated() && isActiveUser() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clientRating', 'clientReviewCount', 'contractorRating', 'contractorReviewCount'])
+      );
+      
+      // Notifications Subcollection
+      match /notifications/{notificationId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+        allow create: if isAuthenticated(); // So others can send private job invites
+      }
     }
 
     // Jobs Collection
     match /jobs/{jobId} {
       allow read: if isAuthenticated();
-      // Allow creation if user is authenticated and sets themselves as employerId
-      allow create: if isAuthenticated() && request.resource.data.employerId == request.auth.uid;
-      // Allow updates if the user is the employer or if they are a contractor applying
-      allow update: if isAuthenticated() && (resource.data.employerId == request.auth.uid || isAdmin() || request.resource.data.applicants.hasAny([request.auth.uid]));
-      allow delete: if isAdmin() || (isAuthenticated() && resource.data.employerId == request.auth.uid);
+      // Allow creation if user is authenticated and sets themselves as clientId
+      allow create: if isAuthenticated() && request.resource.data.clientId == request.auth.uid && isActiveUser();
+      
+      allow update: if isAuthenticated() && (
+        resource.data.clientId == request.auth.uid || 
+        isAdmin() || 
+        (request.auth.uid in request.resource.data.get('appliedContractorIds', [])) ||
+        (request.auth.uid in resource.data.get('appliedContractorIds', [])) ||
+        resource.data.get('invitedContractorId', '') == request.auth.uid ||
+        resource.data.get('assignedContractorId', '') == request.auth.uid
+      ) && isActiveUser();
+      
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.clientId == request.auth.uid);
+      
+      // Applications Subcollection
+      match /applications/{applicationId} {
+        allow read: if isAuthenticated();
+        allow write: if isAuthenticated() && isActiveUser() && request.auth.uid == applicationId;
+      }
     }
 
     // Available Contractors (Fast Index)
     match /available_contractors/{contractorId} {
       allow read: if isAuthenticated();
-      allow write: if isOwner(contractorId) || isAdmin();
+      allow create, delete: if isOwner(contractorId) || isAdmin();
+      allow update: if isOwner(contractorId) || isAdmin() || (
+        isAuthenticated() && isActiveUser() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clientRating', 'clientReviewCount', 'contractorRating', 'contractorReviewCount'])
+      );
     }
     
     // Categories
-    match /categories/{categoryId} {
+    match /job_categories/{categoryId} {
       allow read: if isAuthenticated();
       allow write: if isAdmin();
     }
@@ -51,6 +85,25 @@ service cloud.firestore {
     // Admins Collection
     match /admins/{adminId} {
       allow read, write: if isAdmin();
+    }
+
+    // Reviews Collection
+    match /reviews/{reviewId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.reviewerId == request.auth.uid && isActiveUser();
+      allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.reviewerId == request.auth.uid);
+    }
+
+    // Reports Collection
+    match /reports/{reportId} {
+      allow create: if isAuthenticated() && isActiveUser();
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isAuthenticated() &&
+        resource.data.targetUid == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'remediatedAt']) &&
+        request.resource.data.status == 'remediated'
+      );
     }
   }
 }

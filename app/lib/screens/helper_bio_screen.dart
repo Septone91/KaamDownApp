@@ -37,7 +37,10 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
       return;
     }
 
-    if (_fbUrlController.text.trim().isEmpty || !_fbUrlController.text.toLowerCase().contains('facebook.com')) {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final hasFbUrl = authProvider.facebookUrl != null && authProvider.facebookUrl!.isNotEmpty;
+
+    if (!hasFbUrl && (_fbUrlController.text.trim().isEmpty || !_fbUrlController.text.toLowerCase().contains('facebook.com'))) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please provide a valid Facebook Profile URL.')),
       );
@@ -75,10 +78,10 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
       await authProvider.updateHelperBio(
         bio: _bioController.text.trim(),
-        facebookUrl: _fbUrlController.text.trim(),
+        facebookUrl: hasFbUrl ? authProvider.facebookUrl! : _fbUrlController.text.trim(),
+
         gender: _selectedGender!,
         languages: finalLanguages,
       );
@@ -108,8 +111,7 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Introduction'),
-        automaticallyImplyLeading: false,
+        title: const Text('About You'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
@@ -200,23 +202,35 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
                 ),
               ),
             const SizedBox(height: 32),
-            const Text(
-              'Social Profile',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'We require a Facebook profile link for verification and trust.',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _fbUrlController,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                hintText: 'https://facebook.com/yourprofile',
-                prefixIcon: Icon(Icons.facebook),
-              ),
+            Consumer<AuthProvider>(
+              builder: (context, auth, _) {
+                final hasFbUrl = auth.facebookUrl != null && auth.facebookUrl!.isNotEmpty;
+                if (hasFbUrl) return const SizedBox.shrink();
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Social Profile',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'We require a Facebook profile link for verification and trust.',
+                      style: TextStyle(fontSize: 14, color: Colors.grey),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _fbUrlController,
+                      keyboardType: TextInputType.url,
+                      decoration: const InputDecoration(
+                        hintText: 'https://facebook.com/yourprofile',
+                        prefixIcon: Icon(Icons.facebook),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 48),
             ElevatedButton(onPressed: _submit, child: const Text('Continue')),

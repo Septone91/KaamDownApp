@@ -71,13 +71,13 @@ class _AuthWrapperState extends State<AuthWrapper> {
       if (authProvider.isAdmin) {
         return const AdminConsoleScreen();
       }
-      if (authProvider.userRole == null) {
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      if (authProvider.activeMode == null) {
+        return const RoleSelectionScreen();
       }
       if (!authProvider.profileCompleted) {
         return const RegistrationDetailsScreen();
       }
-      if (authProvider.userRole == 'contractor' &&
+      if (authProvider.activeMode == 'contractor' &&
           !authProvider.helperProfileCompleted) {
         return const HelperSkillsScreen();
       }

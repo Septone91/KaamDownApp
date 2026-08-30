@@ -29,7 +29,23 @@ def initialize_firebase():
         print(f"Failed to initialize Firebase: {e}")
         sys.exit(1)
 
-def purge_firestore_collections(db):
+def get_admin_uids():
+    """Fetches a list of UIDs for users with the 'admin' custom claim."""
+    print("Finding admin users to preserve...")
+    admin_uids = []
+    try:
+        page = auth.list_users()
+        while page:
+            for user in page.users:
+                if user.custom_claims and user.custom_claims.get('admin') == True:
+                    admin_uids.append(user.uid)
+            page = page.get_next_page()
+        print(f"Found {len(admin_uids)} admin account(s).")
+    except Exception as e:
+        print(f"Error fetching admin users: {e}")
+    return admin_uids
+
+def purge_firestore_collections(db, admin_uids):
     """Deletes all documents in the specified Firestore collections."""
     for collection_name in COLLECTIONS_TO_PURGE:
         print(f"\nPurging Firestore collection: '{collection_name}'...")
@@ -41,6 +57,8 @@ def purge_firestore_collections(db):
             count_in_batch = 0
             
             for doc in docs:
+                if collection_name == "users" and doc.id in admin_uids:
+                    continue
                 batch.delete(doc.reference)
                 count_in_batch += 1
                 
@@ -54,14 +72,14 @@ def purge_firestore_collections(db):
             
         print(f"Deleted {deleted_count} documents from '{collection_name}'.")
 
-def purge_auth_users():
-    """Deletes all users from Firebase Authentication."""
+def purge_auth_users(admin_uids):
+    """Deletes all users from Firebase Authentication, except admins."""
     print("\nPurging Firebase Auth users...")
     try:
         # Fetch all users (pagination handles up to 1000 at a time)
         page = auth.list_users()
         while page:
-            uids = [user.uid for user in page.users]
+            uids = [user.uid for user in page.users if user.uid not in admin_uids]
             if uids:
                 result = auth.delete_users(uids)
                 print(f"Deleted {result.success_count} auth users.")
@@ -85,10 +103,11 @@ def main():
         sys.exit(0)
         
     initialize_firebase()
-    db = firestore.client(database_id='default')
+    db = firestore.client()
     
-    purge_firestore_collections(db)
-    purge_auth_users()
+    admin_uids = get_admin_uids()
+    purge_firestore_collections(db, admin_uids)
+    purge_auth_users(admin_uids)
     
     print("\nPurge complete! Your environment is now clean.")
 

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'package:app/screens/dashboard/notifications_screen.dart';
 
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/dashboard/contractor_market_tab.dart';
@@ -22,9 +25,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
-    final String role = authProvider.userRole ?? 'Loading...';
-
-    final bool isClient = role == 'client';
+    final String mode = authProvider.activeMode ?? 'client';
+    final bool isClient = mode == 'client';
 
     // Different tabs based on role
     final List<Widget> clientScreens = const [
@@ -48,6 +50,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leadingWidth: 100,
+        leading: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.home_outlined),
+              onPressed: () {
+                setState(() {
+                  _currentIndex = 0;
+                });
+              },
+            ),
+            StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(authProvider.user?.uid)
+                  .collection('notifications')
+                  .where('read', isEqualTo: false)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                int unreadCount = snapshot.hasData ? snapshot.data!.docs.length : 0;
+                return Badge(
+                  isLabelVisible: unreadCount > 0,
+                  label: Text('$unreadCount'),
+                  child: IconButton(
+                    icon: const Icon(Icons.notifications_outlined),
+                    onPressed: () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+                    },
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
         title: const Text(
           'KAAM DOWN',
           style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2),

@@ -49,6 +49,19 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
     if (_selectedSegment == 1) statusFilters = ['active'];
     if (_selectedSegment == 2) statusFilters = ['completed'];
 
+    Query query = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: '(default)')
+        .collection('jobs')
+        .where('clientId', isEqualTo: uid);
+
+    if (_selectedSegment == 2) {
+      query = query.where(Filter.or(
+        Filter('status', isEqualTo: 'completed'),
+        Filter('clientReviewStatus', isEqualTo: 'completed'),
+      ));
+    } else {
+      query = query.where('status', whereIn: statusFilters);
+    }
+
     return Column(
       children: [
         Padding(
@@ -94,19 +107,22 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
         ),
         Expanded(
           child: StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: '(default)')
-                .collection('jobs')
-                .where('clientId', isEqualTo: uid)
-                .where('status', whereIn: statusFilters)
-                .snapshots(),
+            stream: query.snapshots(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
-                return Center(child: Text('Error: \${snapshot.error}'));
+                return Center(child: Text('Error: ${snapshot.error}'));
               }
-              final docs = snapshot.data?.docs ?? [];
+              var docs = snapshot.data?.docs ?? [];
+              
+              if (_selectedSegment == 1) {
+                docs = docs.where((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  return data['clientReviewStatus'] != 'completed';
+                }).toList();
+              }
               
               if (docs.isEmpty && (_selectedSegment != 0 || _localDraft == null)) {
                 return Center(
