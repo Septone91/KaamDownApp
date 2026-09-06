@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:app/services/job_draft_service.dart';
 import 'package:app/utils/location_utils.dart';
+import 'package:app/widgets/onboarding_progress_bar.dart';
 
 class CreateJobPostScreen extends StatefulWidget {
   final String? existingJobId;
@@ -332,10 +333,12 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
       ),
       body: Column(
         children: [
-          LinearProgressIndicator(
-            value: (_currentStep + 1) / 3,
-            backgroundColor: Colors.grey.shade200,
-            valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            child: OnboardingProgressBar(
+              currentStep: _currentStep + 1,
+              totalSteps: 3,
+            ),
           ),
           Expanded(
             child: PageView(

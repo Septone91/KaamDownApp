@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:app/screens/auth_screen.dart';
 import 'package:app/screens/role_selection_screen.dart';
@@ -8,70 +9,146 @@ class LandingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Need to\nKaam Down?',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  height: 1.3,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Choose how you want to proceed.',
-                style: TextStyle(fontSize: 16, color: Colors.grey),
-                textAlign: TextAlign.center,
-              ),
-              const Spacer(),
-              Row(
+      body: Stack(
+        children: [
+          const _MeshGradientBackground(),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: _ActionCard(
-                      title: 'Sign-Up',
-                      subtitle: 'Create a new account',
-                      icon: Icons.person_add,
-                      color: Theme.of(context).primaryColor,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const RoleSelectionScreen(),
+                  const SizedBox(height: 40),
+                  RichText(
+                    textAlign: TextAlign.center,
+                    text: const TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'Need to\n',
+                          style: TextStyle(
+                            fontSize: 36,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF4A6552),
+                            height: 1.2,
                           ),
-                        );
-                      },
+                        ),
+                        TextSpan(
+                          text: 'Kaam Down?',
+                          style: TextStyle(
+                            fontSize: 36,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF2C4331),
+                            height: 1.2,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _ActionCard(
-                      title: 'Login',
-                      subtitle: 'Access your existing account',
-                      icon: Icons.login,
-                      color: const Color(0xFF4A6572),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const AuthScreen(role: '', isLogin: true),
-                          ),
-                        );
-                      },
-                    ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Choose how you want to proceed.',
+                    style: TextStyle(fontSize: 16, color: Color(0xFF6B7280)),
+                    textAlign: TextAlign.center,
                   ),
+                  const Spacer(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ActionCard(
+                          title: 'Sign-Up',
+                          subtitle: 'Create a new\naccount',
+                          icon: Icons.person_add,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const RoleSelectionScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _ActionCard(
+                          title: 'Login',
+                          subtitle: 'Access your\nexisting account',
+                          icon: Icons.login,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const AuthScreen(role: '', isLogin: true),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
                 ],
               ),
-              const Spacer(),
-            ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MeshGradientBackground extends StatelessWidget {
+  const _MeshGradientBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Container(color: const Color(0xFFF9F6F2)),
+        // Top right glow
+        Positioned(
+          top: -100,
+          right: -100,
+          child: Container(
+            width: 400,
+            height: 400,
+            decoration: const BoxDecoration(
+              color: Color(0xFFE2F0ED),
+              shape: BoxShape.circle,
+            ),
           ),
         ),
-      ),
+        // Middle left glow
+        Positioned(
+          top: 300,
+          left: -150,
+          child: Container(
+            width: 400,
+            height: 400,
+            decoration: const BoxDecoration(
+              color: Color(0xFFD6E4EE),
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        // Bottom right glow
+        Positioned(
+          bottom: -50,
+          right: -50,
+          child: Container(
+            width: 350,
+            height: 350,
+            decoration: const BoxDecoration(
+              color: Color(0xFFEBD2C7),
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 80, sigmaY: 80),
+          child: Container(color: Colors.transparent),
+        ),
+      ],
     );
   }
 }
@@ -80,14 +157,12 @@ class _ActionCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final IconData icon;
-  final Color color;
   final VoidCallback onTap;
 
   const _ActionCard({
     required this.title,
     required this.subtitle,
     required this.icon,
-    required this.color,
     required this.onTap,
   });
 
@@ -96,52 +171,88 @@ class _ActionCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 260, // Elongated card height
-        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        height: 250,
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withOpacity(0.04),
               blurRadius: 20,
               offset: const Offset(0, 10),
             ),
           ],
-          border: Border.all(color: Colors.grey.shade100),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                shape: BoxShape.circle,
+                color: Colors.white.withOpacity(0.55),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: Colors.white.withOpacity(0.8),
+                  width: 1.5,
+                ),
               ),
-              child: Icon(icon, size: 48, color: color), // Slightly larger icon
-            ),
-            const SizedBox(height: 24),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.4),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.7),
+                        width: 1.5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.05),
+                          blurRadius: 15,
+                          offset: const Offset(0, 8),
+                        ),
+                        BoxShadow(
+                          color: Colors.white.withOpacity(0.9),
+                          blurRadius: 10,
+                          offset: const Offset(-5, -5),
+                        ),
+                      ],
+                    ),
+                    child: Icon(icon, size: 36, color: const Color(0xFF6B8A78)),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF2C4331),
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF6B7280),
+                      height: 1.3,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const Spacer(),
+                  const Icon(
+                    Icons.chevron_right,
+                    color: Color(0xFF9CA3AF),
+                    size: 20,
+                  ),
+                ],
               ),
-              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 12),
-            Text(
-              subtitle,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey.shade600,
-                height: 1.3,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
+          ),
         ),
       ),
     );

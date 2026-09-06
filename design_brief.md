@@ -366,7 +366,51 @@ THE APP HAS TWO USER ROLES:
 - HELPER: Offers services (6-step onboarding), browses jobs, submits bids.
 - Both roles live under one account with a mode toggle in Profile.
 
-TASK: [Describe your specific design change here. Attach the relevant screenshot.]
+TASK: 6. Component State Variations
+Most screens have multiple states that need separate Figma frames to be designed properly. Document them explicitly:
+
+Job Detail Screen: 4 states — Active (bidding open) → In Progress (helper assigned) → Completed (awaiting review) → Archived
+Buttons: Default / Loading (CircularProgressIndicator) / Disabled
+Market Feed Cards: Unread / Applied / Saved
+Profile Avatar: Photo set / Initials fallback (the ?? / RJ initials auto-generated in your code)
+7. Dual-Mode Dark/Edge States
+Your app has edge-case UX states that need intentional design:
+
+Empty States: All three project tabs (Active, In Progress, Completed) can be empty — these need placeholder illustrations or copy.
+Error States: Network failure on the market feed, job detail, or notification stream.
+Loading Skeletons: Any FutureBuilder or StreamBuilder showing CircularProgressIndicator could be replaced with proper shimmer skeletons.
+8. Icon & Interaction Inventory
+Pull these directly from your code to hand off to Figma:
+
+UI Element	Icon / Detail
+Market tab (Host)	Helper avatar, skills chips, distance badge
+Market tab (Helper)	Job category icon, budget badge, timing badge
+Profile settings list	chevron_right rows for Reviews, Privacy, Help & Support
+Job review categories	Dynamic — changes per job category (Cleaning vs Kitchen vs etc.)
+Notification bell	Unread dot badge
+Role switch toggle	Host ↔ Helper with confirmation prompt
+Confetti	Post-tip celebration (Tipping screen)
+9. Accessibility & Contrast Checklist
+Flag these to your designer upfront — they're common misses:
+
+Dusty Olive #7A8B6B on white: Contrast ratio ~3.9:1 — fails WCAG AA for small text. Consider darkening to #5E6B53 for text labels if accessible design is a goal.
+Muted Terracotta #C8795A on #F9F2EE: Borderline — good for decorative use, not for small body text.
+Text Secondary #9094A6: Only ~3.1:1 contrast — same caveat for small UI copy.
+10. What to Build as a Figma Design System (not just screens)
+The single highest-ROI thing you can do is establish a small Component Library in Figma before designing new screens. Based on what's in your codebase, you only need these ~8 components to cover 80% of your UI:
+
+
+
+1. AppBar (transparent, centered title, back arrow + bell)
+2. ActionCard (tall 260px card with icon circle, title, subtitle) 
+3. PrimaryButton / OutlinedButton (full-width, 12px radius)
+4. InputField (filled white, 12px radius, focus state)
+5. JobCard (thumbnail, title, category chip, budget badge, distance)
+6. HelperCard (avatar/initials, name, rating stars, skills chips)
+7. ProgressBar (OnboardingProgressBar — step X of N)
+8. BottomSheet (Filter panel with chip selectors)
+
+I'm also looking for quick free flowing transitional frames between screens
 ```
 
 ---

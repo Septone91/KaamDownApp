@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/auth_screen.dart';
 
 class RoleSelectionScreen extends StatelessWidget {
@@ -7,22 +9,25 @@ class RoleSelectionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFFCF9F6),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const SizedBox(height: 40),
               const Text(
                 'Let\'s get you started!',
                 style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  height: 1.3,
+                  fontSize: 32,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.black87,
+                  letterSpacing: -0.5,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               const Text(
                 'Select your role to continue.',
                 style: TextStyle(fontSize: 16, color: Colors.grey),
@@ -35,8 +40,7 @@ class RoleSelectionScreen extends StatelessWidget {
                     child: _RoleCard(
                       title: 'Host',
                       subtitle: 'Find help for tasks',
-                      icon: Icons.person,
-                      color: Theme.of(context).primaryColor,
+                      imagePath: 'assets/images/host_female.png',
                       onTap: () {
                         Navigator.push(
                           context,
@@ -52,8 +56,7 @@ class RoleSelectionScreen extends StatelessWidget {
                     child: _RoleCard(
                       title: 'Helper',
                       subtitle: 'Offer your services',
-                      icon: Icons.handyman,
-                      color: const Color(0xFF4A6572),
+                      imagePath: 'assets/images/helper_male.png',
                       onTap: () {
                         Navigator.push(
                           context,
@@ -67,6 +70,21 @@ class RoleSelectionScreen extends StatelessWidget {
                 ],
               ),
               const Spacer(),
+              TextButton.icon(
+                onPressed: () {
+                  if (Navigator.canPop(context)) {
+                    Navigator.pop(context);
+                  } else {
+                    Provider.of<AuthProvider>(context, listen: false).signOut();
+                  }
+                },
+                icon: const Icon(Icons.arrow_back),
+                label: const Text('Back'),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.grey.shade600,
+                ),
+              ),
+              const SizedBox(height: 16),
             ],
           ),
         ),
@@ -78,15 +96,13 @@ class RoleSelectionScreen extends StatelessWidget {
 class _RoleCard extends StatelessWidget {
   final String title;
   final String subtitle;
-  final IconData icon;
-  final Color color;
+  final String imagePath;
   final VoidCallback onTap;
 
   const _RoleCard({
     required this.title,
     required this.subtitle,
-    required this.icon,
-    required this.color,
+    required this.imagePath,
     required this.onTap,
   });
 
@@ -95,47 +111,48 @@ class _RoleCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 260, // Elongated card height
-        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        height: 250,
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withOpacity(0.04),
               blurRadius: 20,
               offset: const Offset(0, 10),
             ),
           ],
-          border: Border.all(color: Colors.grey.shade100),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                shape: BoxShape.circle,
+            SizedBox(
+              width: 100,
+              height: 100,
+              child: Image.asset(
+                imagePath,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => const Icon(Icons.image_not_supported, size: 50, color: Colors.grey),
               ),
-              child: Icon(icon, size: 48, color: color), // Slightly larger icon
             ),
             const SizedBox(height: 24),
             Text(
               title,
               style: const TextStyle(
                 fontSize: 20,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
+                color: Colors.black87,
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Text(
               subtitle,
               style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey.shade600,
+                fontSize: 13,
+                color: Colors.grey.shade500,
                 height: 1.3,
               ),
               textAlign: TextAlign.center,

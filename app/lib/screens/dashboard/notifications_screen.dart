@@ -9,6 +9,30 @@ import 'package:app/screens/jobs/job_detail_screen.dart';
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
 
+  Future<void> _markAllAsRead(BuildContext context, String uid, FirebaseFirestore db) async {
+    final batch = db.batch();
+    final snapshot = await db.collection('users').doc(uid).collection('notifications').where('read', isEqualTo: false).get();
+    for (final doc in snapshot.docs) {
+      batch.update(doc.reference, {'read': true});
+    }
+    await batch.commit();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('All marked as read.')));
+    }
+  }
+
+  Future<void> _clearAll(BuildContext context, String uid, FirebaseFirestore db) async {
+    final batch = db.batch();
+    final snapshot = await db.collection('users').doc(uid).collection('notifications').get();
+    for (final doc in snapshot.docs) {
+      batch.delete(doc.reference);
+    }
+    await batch.commit();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('All notifications cleared.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
@@ -18,6 +42,28 @@ class NotificationsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
+        actions: [
+          if (uid.isNotEmpty)
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'mark_read') {
+                  _markAllAsRead(context, uid, db);
+                } else if (value == 'clear') {
+                  _clearAll(context, uid, db);
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'mark_read',
+                  child: Text('Mark All as Read'),
+                ),
+                const PopupMenuItem(
+                  value: 'clear',
+                  child: Text('Clear All'),
+                ),
+              ],
+            ),
+        ],
       ),
       body: uid.isEmpty
           ? const Center(child: Text('Please log in to see notifications.'))

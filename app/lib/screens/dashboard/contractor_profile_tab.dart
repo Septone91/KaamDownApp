@@ -8,6 +8,7 @@ import 'package:app/screens/dashboard/user_reviews_screen.dart';
 import 'package:app/screens/dashboard/privacy_security_screen.dart';
 import 'package:app/screens/dashboard/help_support_screen.dart';
 import 'package:app/screens/dashboard/edit_bio_screen.dart';
+import 'package:app/screens/dashboard/edit_skills_menu_screen.dart';
 
 class ContractorProfileTab extends StatefulWidget {
   const ContractorProfileTab({super.key});
@@ -17,7 +18,6 @@ class ContractorProfileTab extends StatefulWidget {
 }
 
 class _ContractorProfileTabState extends State<ContractorProfileTab> {
-  bool _isEditingSkills = false;
 
   String _getInitials(String? name) {
     if (name == null || name.trim().isEmpty) return '??';
@@ -181,101 +181,7 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
     );
   }
 
-  void _addSkill(BuildContext context) {
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
-    
-    List<String> selectedSkills = List.from(authProvider.skills);
-    
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (BuildContext context, StateSetter setModalState) {
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.75,
-              padding: const EdgeInsets.symmetric(vertical: 16.0),
-              child: Column(
-                children: [
-                  const Text('Manage Skills', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const Divider(),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        children: categoryProvider.categories.entries.map((category) {
-                          return ExpansionTile(
-                            title: Text(
-                              category.key,
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            children: category.value.map((skill) {
-                              return CheckboxListTile(
-                                title: Text(skill),
-                                value: selectedSkills.contains(skill),
-                                onChanged: (bool? checked) {
-                                  setModalState(() {
-                                    if (checked == true) {
-                                      selectedSkills.add(skill);
-                                    } else {
-                                      selectedSkills.remove(skill);
-                                    }
-                                  });
-                                },
-                              );
-                            }).toList(),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                      onPressed: () {
-                        authProvider.updateHelperProfileDetails(
-                          bio: authProvider.bio ?? '',
-                          skills: selectedSkills,
-                          portfolioUrls: authProvider.portfolioUrls,
-                        );
-                        Navigator.pop(ctx);
-                      },
-                      child: const Text('Save Tools', style: TextStyle(fontSize: 16)),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-        );
-      },
-    );
-  }
-
   Widget _buildSkillChip(BuildContext context, String label, AuthProvider authProvider) {
-    if (_isEditingSkills) {
-      return InputChip(
-        label: Text(label),
-        backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
-        labelStyle: TextStyle(
-          color: Theme.of(context).primaryColor,
-          fontWeight: FontWeight.bold,
-        ),
-        side: BorderSide.none,
-        deleteIcon: const Icon(Icons.cancel, size: 18),
-        onDeleted: () {
-          final newSkills = List<String>.from(authProvider.skills)..remove(label);
-          authProvider.updateHelperProfileDetails(
-            bio: authProvider.bio ?? '',
-            skills: newSkills,
-            portfolioUrls: authProvider.portfolioUrls,
-          );
-        },
-      );
-    }
-    
     return Chip(
       label: Text(label),
       backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
@@ -457,11 +363,12 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
             _buildSectionHeader(
               'Skills', 
               Icons.build_circle_outlined,
-              actionText: _isEditingSkills ? 'Done' : 'Edit',
+              actionText: 'Edit',
               onAction: () {
-                setState(() {
-                  _isEditingSkills = !_isEditingSkills;
-                });
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const EditSkillsMenuScreen()),
+                );
               }
             ),
             const SizedBox(height: 16),
@@ -473,11 +380,6 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
                   const Text('No skills listed yet.')
                 else
                   ...skills.map((s) => _buildSkillChip(context, s, authProvider)).toList(),
-                ActionChip(
-                  label: const Text('+ Add Skill'),
-                  onPressed: () => _addSkill(context),
-                  backgroundColor: Colors.grey.shade200,
-                ),
               ],
             ),
             const SizedBox(height: 32),

@@ -12,8 +12,8 @@ class OnboardingProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Ensuring the progress stays within 0.0 and 1.0
-    final double progress = (currentStep / totalSteps).clamp(0.0, 1.0);
+    final Color primaryColor = Theme.of(context).primaryColor;
+    const Color glowColor = Color(0xFFD4E6A3); // Bright yellowish-green for glow
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -29,27 +29,56 @@ class OnboardingProgressBar extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Colors.grey,
+                  color: Color(0xFF8A827B),
                 ),
               ),
               Text(
-                '${(progress * 100).toInt()}%',
+                '${((currentStep / totalSteps) * 100).toInt()}%',
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Colors.grey,
+                  color: Color(0xFF8A827B),
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 8),
-        LinearProgressIndicator(
-          value: progress,
-          backgroundColor: Colors.grey.shade200,
-          color: Theme.of(context).primaryColor,
-          minHeight: 8,
-          borderRadius: BorderRadius.circular(4),
+        Row(
+          children: List.generate(totalSteps, (index) {
+            final bool isCompleted = index < currentStep - 1;
+            final bool isCurrent = index == currentStep - 1;
+
+            return Expanded(
+              child: Container(
+                height: 8,
+                margin: EdgeInsets.only(right: index < totalSteps - 1 ? 4.0 : 0),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(4),
+                  color: isCompleted
+                      ? primaryColor
+                      : (isCurrent ? null : Colors.grey.withOpacity(0.3)),
+                  gradient: isCurrent
+                      ? LinearGradient(
+                          colors: [primaryColor, glowColor],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                        )
+                      : null,
+                  boxShadow: isCurrent
+                      ? [
+                          BoxShadow(
+                            color: glowColor.withOpacity(0.8),
+                            blurRadius: 8,
+                            spreadRadius: 1,
+                            offset: const Offset(0, 0),
+                          )
+                        ]
+                      : null,
+                ),
+              ),
+            );
+          }),
         ),
       ],
     );

@@ -59,25 +59,12 @@ class _EditBioScreenState extends State<EditBioScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFFAF7F2), // Light cream background
       appBar: AppBar(
-        title: const Text('Edit Bio'),
-        actions: [
-          _isLoading
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16.0),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                )
-              : IconButton(
-                  icon: const Icon(Icons.check),
-                  onPressed: _saveBio,
-                ),
-        ],
+        title: const Text('Edit Bio', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
       ),
       body: SafeArea(
         child: Padding(
@@ -85,9 +72,9 @@ class _EditBioScreenState extends State<EditBioScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Update your bio to tell clients more about your experience, work ethic, and the services you provide.',
-                style: TextStyle(fontSize: 16, color: Colors.grey, height: 1.4),
+                style: TextStyle(fontSize: 15, color: Colors.grey.shade600, height: 1.4),
               ),
               const SizedBox(height: 24),
               Expanded(
@@ -97,15 +84,26 @@ class _EditBioScreenState extends State<EditBioScreen> {
                   expands: true,
                   textAlignVertical: TextAlignVertical.top,
                   decoration: InputDecoration(
-                    hintText: 'Write something about yourself...',
+                    hintText: 'Enter your professional bio and description...',
+                    hintStyle: TextStyle(
+                      color: Colors.grey.shade600,
+                      fontStyle: FontStyle.italic,
+                    ),
+                    filled: true,
+                    fillColor: const Color(0xFFFAF7F2), 
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide(color: Theme.of(context).primaryColor, width: 2),
                     ),
-                    contentPadding: const EdgeInsets.all(16),
+                    contentPadding: const EdgeInsets.all(20),
                   ),
                 ),
               ),
@@ -113,12 +111,21 @@ class _EditBioScreenState extends State<EditBioScreen> {
               ElevatedButton(
                 onPressed: _isLoading ? null : _saveBio,
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  backgroundColor: Theme.of(context).primaryColor,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 18),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
+                  elevation: 0,
                 ),
-                child: const Text('Save Changes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                child: _isLoading 
+                  ? const SizedBox(
+                      width: 20, 
+                      height: 20, 
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)
+                    )
+                  : const Text('Add Content', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ],
           ),

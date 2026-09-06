@@ -531,14 +531,26 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                               ],
                             ),
 
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: skills
-                                  .map((s) => _buildMiniTag(context, s))
-                                  .toList(),
-                            ),
+                            if (data['payType'] != null && (data['payRate'] != null || data['payRange'] != null)) ...[
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: Colors.green.shade50,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: Colors.green.shade200),
+                                ),
+                                child: Text(
+                                  data['payType'] == 'rate' 
+                                      ? 'Pay Rate: ${data["payRate"]}' 
+                                      : 'Pay Range: ${data["payRange"]}',
+                                  style: TextStyle(
+                                    color: Colors.green.shade800,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

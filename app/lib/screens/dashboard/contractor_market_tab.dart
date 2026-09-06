@@ -225,6 +225,232 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
     return Colors.orange; // open
   }
 
+  void _handleAvailabilityToggle(bool val, AuthProvider authProvider) {
+    if (!val) {
+      authProvider.toggleAvailability(false);
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: const Color(0xFFF2F6EC),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Enter Pay Rate?',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Set your pay details to attract clients and show your experience level. How would you like to set your rate?',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Colors.grey.shade800,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                
+                // Set Flat Pay Rate Button
+                InkWell(
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showPayInputDialog(authProvider, 'rate');
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Theme.of(context).primaryColor, width: 1.5),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.payments_outlined, color: Theme.of(context).primaryColor, size: 32),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Set Flat Pay Rate',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'e.g., \$15/hour',
+                                style: TextStyle(color: Colors.grey.shade700, fontSize: 14),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, color: Colors.grey.shade600),
+                      ],
+                    ),
+                  ),
+                ),
+                
+                const SizedBox(height: 16),
+                
+                // Set Pay Range Button
+                InkWell(
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showPayInputDialog(authProvider, 'range');
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Theme.of(context).primaryColor, width: 1.5),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.price_change_outlined, color: Theme.of(context).primaryColor, size: 32),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Set Pay Range',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'e.g., \$15 - \$25/hour',
+                                style: TextStyle(color: Colors.grey.shade700, fontSize: 14),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, color: Colors.grey.shade600),
+                      ],
+                    ),
+                  ),
+                ),
+                
+                const SizedBox(height: 24),
+                
+                // Decide Later Button
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    authProvider.toggleAvailability(true);
+                  },
+                  style: TextButton.styleFrom(
+                    backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: Text(
+                    'No Thanks',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: Colors.grey.shade700,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showPayInputDialog(AuthProvider authProvider, String type) {
+    final rateController = TextEditingController();
+    final minController = TextEditingController();
+    final maxController = TextEditingController();
+    
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Text(type == 'rate' ? 'Enter Pay Rate' : 'Enter Pay Range'),
+          content: type == 'rate' 
+            ? TextField(
+                controller: rateController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  prefixText: '\$ ',
+                  hintText: 'Set your hourly rate',
+                ),
+              )
+            : Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: minController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        prefixText: '\$ ',
+                        hintText: 'Min.',
+                      ),
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12.0),
+                    child: Text('-', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: maxController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        prefixText: '\$ ',
+                        hintText: 'Max.',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                if (type == 'rate') {
+                  final value = rateController.text.trim();
+                  if (value.isNotEmpty) {
+                    authProvider.toggleAvailability(true, payType: 'rate', payRate: '\$$value/hr');
+                  } else {
+                    authProvider.toggleAvailability(true);
+                  }
+                } else {
+                  final minVal = minController.text.trim();
+                  final maxVal = maxController.text.trim();
+                  if (minVal.isNotEmpty && maxVal.isNotEmpty) {
+                    authProvider.toggleAvailability(true, payType: 'range', payRange: '\$$minVal - \$$maxVal/hr');
+                  } else {
+                    authProvider.toggleAvailability(true);
+                  }
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
@@ -276,7 +502,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                         Switch(
                           value: authProvider.isAvailable,
                           onChanged: (val) {
-                            authProvider.toggleAvailability(val);
+                            _handleAvailabilityToggle(val, authProvider);
                           },
                           activeColor: Theme.of(context).primaryColor,
                         ),
@@ -299,7 +525,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (snapshot.hasError) {
-                    return Center(child: Text('Error: \${snapshot.error}'));
+                    return Center(child: Text('Error: ${snapshot.error}'));
                   }
 
                   final docs = snapshot.data ?? [];

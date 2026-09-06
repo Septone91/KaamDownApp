@@ -40,6 +40,10 @@ class AuthProvider extends ChangeNotifier {
   double _contractorRating = 0.0;
   int _contractorReviewCount = 0;
 
+  String? _payType;
+  String? _payRate;
+  String? _payRange;
+
   User? get user => _user;
   String? get activeMode => _activeMode;
   bool get profileCompleted => _profileCompleted;
@@ -66,6 +70,10 @@ class AuthProvider extends ChangeNotifier {
   int get clientReviewCount => _clientReviewCount;
   double get contractorRating => _contractorRating;
   int get contractorReviewCount => _contractorReviewCount;
+
+  String? get payType => _payType;
+  String? get payRate => _payRate;
+  String? get payRange => _payRange;
 
   AuthProvider() {
     _auth.authStateChanges().listen(_onAuthStateChanged);
@@ -112,6 +120,10 @@ class AuthProvider extends ChangeNotifier {
           _clientReviewCount = (data['clientReviewCount'] as num?)?.toInt() ?? 0;
           _contractorRating = (data['contractorRating'] as num?)?.toDouble() ?? 0.0;
           _contractorReviewCount = (data['contractorReviewCount'] as num?)?.toInt() ?? 0;
+          
+          _payType = data['payType'] as String?;
+          _payRate = data['payRate'] as String?;
+          _payRange = data['payRange'] as String?;
         }
       } else {
         if (!_isAdmin) {
@@ -400,12 +412,26 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> toggleAvailability(bool isAvailable) async {
+  Future<void> toggleAvailability(bool isAvailable, {String? payType, String? payRate, String? payRange}) async {
     if (_user == null) return;
     try {
-      await _firestore.collection('users').doc(_user!.uid).update({
+      final Map<String, dynamic> updates = {
         'isAvailable': isAvailable,
-      });
+      };
+      
+      if (payType != null || payRate != null || payRange != null) {
+        updates['payType'] = payType;
+        updates['payRate'] = payRate;
+        updates['payRange'] = payRange;
+      }
+      
+      await _firestore.collection('users').doc(_user!.uid).update(updates);
+      
+      if (payType != null || payRate != null || payRange != null) {
+        _payType = payType;
+        _payRate = payRate;
+        _payRange = payRange;
+      }
 
       if (isAvailable) {
         // Sync vital details to an unauthenticated list exclusively for fast Client fetching
@@ -423,6 +449,9 @@ class AuthProvider extends ChangeNotifier {
               'skills': _skills,
               'gender': _gender,
               'languages': _languages,
+              'payType': _payType,
+              'payRate': _payRate,
+              'payRange': _payRange,
               'contractorRating': _contractorRating,
               'contractorReviewCount': _contractorReviewCount,
               'timestamp': FieldValue.serverTimestamp(),
@@ -503,6 +532,9 @@ class AuthProvider extends ChangeNotifier {
       _isAvailable = false;
       _gender = null;
       _languages = [];
+      _payType = null;
+      _payRate = null;
+      _payRange = null;
       _clientRating = 0.0;
       _clientReviewCount = 0;
       _contractorRating = 0.0;
