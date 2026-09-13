@@ -13,9 +13,9 @@ class HelperBioScreen extends StatefulWidget {
 
 class _HelperBioScreenState extends State<HelperBioScreen> {
   final _bioController = TextEditingController();
-  final _fbUrlController = TextEditingController();
   final _otherLanguageController = TextEditingController();
   bool _isLoading = false;
+  final _facebookController = TextEditingController();
 
   String? _selectedGender;
   final List<String> _languageOptions = ['English', 'Bangla', 'Hindi', 'Urdu', 'Other'];
@@ -24,8 +24,8 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
   @override
   void dispose() {
     _bioController.dispose();
-    _fbUrlController.dispose();
     _otherLanguageController.dispose();
+    _facebookController.dispose();
     super.dispose();
   }
 
@@ -38,11 +38,10 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
     }
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final hasFbUrl = authProvider.facebookUrl != null && authProvider.facebookUrl!.isNotEmpty;
 
-    if (!hasFbUrl && (_fbUrlController.text.trim().isEmpty || !_fbUrlController.text.toLowerCase().contains('facebook.com'))) {
+    if (_facebookController.text.trim().isEmpty || !_facebookController.text.toLowerCase().contains('facebook.com/')) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please provide a valid Facebook Profile URL.')),
+        const SnackBar(content: Text('Please provide a valid Facebook URL.')),
       );
       return;
     }
@@ -80,8 +79,9 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
     try {
       await authProvider.updateHelperBio(
         bio: _bioController.text.trim(),
-        facebookUrl: hasFbUrl ? authProvider.facebookUrl! : _fbUrlController.text.trim(),
-
+        isFacebookVerified: true,
+        facebookUrl: _facebookController.text.trim(),
+        
         gender: _selectedGender!,
         languages: finalLanguages,
       );
@@ -202,35 +202,21 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
                 ),
               ),
             const SizedBox(height: 32),
-            Consumer<AuthProvider>(
-              builder: (context, auth, _) {
-                final hasFbUrl = auth.facebookUrl != null && auth.facebookUrl!.isNotEmpty;
-                if (hasFbUrl) return const SizedBox.shrink();
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Social Profile',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'We require a Facebook profile link for verification and trust.',
-                      style: TextStyle(fontSize: 14, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _fbUrlController,
-                      keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(
-                        hintText: 'https://facebook.com/yourprofile',
-                        prefixIcon: Icon(Icons.facebook),
-                      ),
-                    ),
-                  ],
-                );
-              },
+            const Text(
+              'Social Profile',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'We require a Facebook profile link for verification and trust.',
+              style: TextStyle(fontSize: 14, color: Colors.grey),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _facebookController,
+              decoration: const InputDecoration(
+                hintText: 'https://facebook.com/...',
+              ),
             ),
             const SizedBox(height: 48),
             ElevatedButton(onPressed: _submit, child: const Text('Continue')),

@@ -7,6 +7,9 @@ import 'package:app/providers/category_provider.dart';
 import 'package:app/screens/jobs/job_detail_screen.dart';
 import 'package:app/screens/dashboard/notifications_screen.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:showcaseview/showcaseview.dart';
+import 'package:app/services/tour_keys.dart';
+import 'package:app/l10n/app_localizations.dart';
 
 class ContractorMarketTab extends StatefulWidget {
   const ContractorMarketTab({super.key});
@@ -477,9 +480,14 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Available Jobs',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Showcase(
+                  key: TourKeys.helperMarketSection,
+                  title: AppLocalizations.of(context)!.helperTour1Title,
+                  description: AppLocalizations.of(context)!.helperTour1Body,
+                  child: const Text(
+                    'Available Jobs',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
                 ),
                 Expanded(
                   child: FittedBox(
@@ -499,12 +507,21 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                         ),
                         const SizedBox(width: 8),
                         const Text('Available Now'),
-                        Switch(
-                          value: authProvider.isAvailable,
-                          onChanged: (val) {
-                            _handleAvailabilityToggle(val, authProvider);
+                        Showcase(
+                          key: TourKeys.helperAvailableToggle,
+                          title: AppLocalizations.of(context)!.helperTour3Title,
+                          description: AppLocalizations.of(context)!.helperTour3Body,
+                          disposeOnTap: true,
+                          onTargetClick: () {
+                             _handleAvailabilityToggle(!authProvider.isAvailable, authProvider);
                           },
-                          activeColor: Theme.of(context).primaryColor,
+                          child: Switch(
+                            value: authProvider.isAvailable,
+                            onChanged: (val) {
+                              _handleAvailabilityToggle(val, authProvider);
+                            },
+                            activeColor: Theme.of(context).primaryColor,
+                          ),
                         ),
                       ],
                     ),
@@ -530,33 +547,9 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
 
                   final docs = snapshot.data ?? [];
                   if (docs.isEmpty) {
-                    return ListView(
-                      children: [
-                        SizedBox(
-                          height: MediaQuery.of(context).size.height * 0.3,
-                        ),
-                        Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.assignment_outlined,
-                                size: 64,
-                                color: Colors.grey.shade400,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'No matching jobs right now.',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  color: Colors.grey.shade600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
+                  bool isMock = false;
+                  if (docs.isEmpty) {
+                    isMock = true;
                   }
 
                   return ListView.builder(
@@ -566,14 +559,27 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                       top: 8.0,
                       bottom: 80.0,
                     ), // Padding for FAB
-                    itemCount: docs.length,
+                    itemCount: isMock ? 1 : docs.length,
                     itemBuilder: (context, index) {
-                      final data = docs[index].data() as Map<String, dynamic>;
+                      final data = isMock
+                          ? {
+                              'title': 'Mock Yard Work Job',
+                              'category': 'Yard Work',
+                              'city': 'New York',
+                              'state': 'NY',
+                              'budgetType': 'Quote',
+                              'isPrivate': false,
+                              'createdAt': Timestamp.now(),
+                            }
+                          : docs[index].data() as Map<String, dynamic>;
+                      final docId = isMock ? 'mock_job_id' : docs[index].id;
 
                       final lat = (data['latitude'] as num?)?.toDouble();
                       final lng = (data['longitude'] as num?)?.toDouble();
                       String distanceStr = '';
-                      if (lat != null &&
+                      if (isMock) {
+                        distanceStr = '3.0 miles away';
+                      } else if (lat != null &&
                           lng != null &&
                           authProvider.latitude != null &&
                           authProvider.longitude != null) {
@@ -588,14 +594,18 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                             '${distanceMiles.toStringAsFixed(1)} miles away';
                       }
 
-                      return InkWell(
+                      Widget card = InkWell(
                         borderRadius: BorderRadius.circular(12),
                         onTap: () {
+                          if (isMock) {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This is a mock job for the tutorial!')));
+                            return;
+                          }
                           Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (_) =>
-                                  JobDetailScreen(jobId: docs[index].id),
+                                  JobDetailScreen(jobId: docId),
                             ),
                           ).then((_) {
                             _fetchJobs();
@@ -715,7 +725,18 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                           ),
                         ),
                       );
-                    },
+                        
+                        if (index == 0) {
+                          card = Showcase(
+                            key: TourKeys.helperJobCard,
+                            title: AppLocalizations.of(context)!.helperTour2Title,
+                            description: AppLocalizations.of(context)!.helperTour2Body,
+                            child: card,
+                          );
+                        }
+
+                        return card;
+                      },
                   );
                 },
               ),

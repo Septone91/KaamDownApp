@@ -12,6 +12,8 @@ class _UserManagementTabState extends State<UserManagementTab> {
   String _searchQuery = "";
   String _roleFilter = "All";
   String _statusFilter = "All";
+  int _currentPage = 0;
+  final int _itemsPerPage = 10;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +32,10 @@ class _UserManagementTabState extends State<UserManagementTab> {
                   filled: true,
                   fillColor: Colors.white,
                 ),
-                onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
+                onChanged: (value) => setState(() {
+                  _searchQuery = value.toLowerCase();
+                  _currentPage = 0;
+                }),
               ),
               const SizedBox(height: 12),
               Row(
@@ -48,7 +53,10 @@ class _UserManagementTabState extends State<UserManagementTab> {
                         DropdownMenuItem(value: 'client', child: Text('Host')),
                         DropdownMenuItem(value: 'contractor', child: Text('Helper')),
                       ],
-                      onChanged: (value) => setState(() => _roleFilter = value!),
+                      onChanged: (value) => setState(() {
+                        _roleFilter = value!;
+                        _currentPage = 0;
+                      }),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -66,7 +74,10 @@ class _UserManagementTabState extends State<UserManagementTab> {
                         DropdownMenuItem(value: 'pending', child: Text('Pending')),
                         DropdownMenuItem(value: 'suspended', child: Text('Suspended')),
                       ],
-                      onChanged: (value) => setState(() => _statusFilter = value!),
+                      onChanged: (value) => setState(() {
+                        _statusFilter = value!;
+                        _currentPage = 0;
+                      }),
                     ),
                   ),
                 ],
@@ -105,79 +116,105 @@ class _UserManagementTabState extends State<UserManagementTab> {
                 return const Center(child: Text("No users found matching filters."));
               }
 
-              return ListView.builder(
-                itemCount: docs.length,
-                padding: const EdgeInsets.only(bottom: 16),
-                itemBuilder: (context, index) {
-                  final data = docs[index].data() as Map<String, dynamic>;
-                  final name = data['name'] ?? 'No Name';
-                  final email = data['email'] ?? 'No email';
-                  final roleRaw = data['role'] ?? 'unknown';
-                  final roleDisplay = roleRaw == 'client' ? 'Host' : (roleRaw == 'contractor' ? 'Helper' : 'Unknown');
-                  final status = (data['status'] ?? 'active').toString().toLowerCase();
-                  final docId = docs[index].id;
+              final totalPages = (docs.length / _itemsPerPage).ceil();
+              final pagedDocs = docs.skip(_currentPage * _itemsPerPage).take(_itemsPerPage).toList();
 
-                  return Card(
-                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    elevation: 2,
-                    child: InkWell(
-                      onTap: () => _showAdminOptions(context, data, docId),
-                      child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  name,
-                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                                  overflow: TextOverflow.ellipsis,
+              return Column(
+                children: [
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: pagedDocs.length,
+                      padding: const EdgeInsets.only(bottom: 16),
+                      itemBuilder: (context, index) {
+                        final data = pagedDocs[index].data() as Map<String, dynamic>;
+                        final name = data['name'] ?? 'No Name';
+                        final email = data['email'] ?? 'No email';
+                        final roleRaw = data['role'] ?? 'unknown';
+                        final roleDisplay = roleRaw == 'client' ? 'Host' : (roleRaw == 'contractor' ? 'Helper' : 'Unknown');
+                        final status = (data['status'] ?? 'active').toString().toLowerCase();
+                        final docId = pagedDocs[index].id;
+
+                        return Card(
+                          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                          elevation: 2,
+                          child: InkWell(
+                            onTap: () => _showAdminOptions(context, data, docId),
+                            child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        name,
+                                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: status == 'active' ? Colors.green[100] : (status == 'pending' ? Colors.orange[100] : Colors.red[100]),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        status[0].toUpperCase() + status.substring(1),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: status == 'active' ? Colors.green[800] : (status == 'pending' ? Colors.orange[800] : Colors.red[800]),
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: status == 'active' ? Colors.green[100] : (status == 'pending' ? Colors.orange[100] : Colors.red[100]),
-                                  borderRadius: BorderRadius.circular(12),
+                                const SizedBox(height: 4),
+                                Text(email, style: TextStyle(color: Colors.grey[700])),
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('Role: $roleDisplay', style: const TextStyle(fontWeight: FontWeight.w500)),
+                                    ElevatedButton(
+                                      onPressed: () => _showAdminOptions(context, data, docId),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF2D3142),
+                                        foregroundColor: Colors.white,
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                      child: const Text('Manage'),
+                                    ),
+                                  ],
                                 ),
-                                child: Text(
-                                  status[0].toUpperCase() + status.substring(1),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: status == 'active' ? Colors.green[800] : (status == 'pending' ? Colors.orange[800] : Colors.red[800]),
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(email, style: TextStyle(color: Colors.grey[700])),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('Role: $roleDisplay', style: const TextStyle(fontWeight: FontWeight.w500)),
-                              ElevatedButton(
-                                onPressed: () => _showAdminOptions(context, data, docId),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF2D3142),
-                                  foregroundColor: Colors.white,
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                                child: const Text('Manage'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                        ),
+                      );
+                      },
                     ),
                   ),
-                );
-                },
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8.0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.chevron_left),
+                          onPressed: _currentPage > 0 ? () => setState(() => _currentPage--) : null,
+                        ),
+                        Text('Page ${_currentPage + 1} of $totalPages'),
+                        IconButton(
+                          icon: const Icon(Icons.chevron_right),
+                          onPressed: _currentPage < totalPages - 1 ? () => setState(() => _currentPage++) : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               );
             },
           ),

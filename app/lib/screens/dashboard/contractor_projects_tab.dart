@@ -4,6 +4,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/jobs/job_detail_screen.dart';
+import 'package:showcaseview/showcaseview.dart';
+import 'package:app/services/tour_keys.dart';
+import 'package:app/l10n/app_localizations.dart';
 
 class ContractorProjectsTab extends StatefulWidget {
   const ContractorProjectsTab({super.key});
@@ -59,8 +62,18 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
             ),
             child: Row(
               children: [
-                _buildSegment(0, 'Invited / Applied'),
-                _buildSegment(1, 'Active'),
+                Showcase(
+                  key: TourKeys.helperProjectsInvited,
+                  title: AppLocalizations.of(context)!.helperTour6Title,
+                  description: AppLocalizations.of(context)!.helperTour6Body,
+                  child: _buildSegment(0, 'Invited / Applied'),
+                ),
+                Showcase(
+                  key: TourKeys.helperProjectsActive,
+                  title: AppLocalizations.of(context)!.helperTour7Title,
+                  description: AppLocalizations.of(context)!.helperTour7Body,
+                  child: _buildSegment(1, 'Active'),
+                ),
                 _buildSegment(2, 'History'),
               ],
             ),
@@ -85,38 +98,37 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
                 }).toList();
               }
 
+              bool isMock = false;
               if (docs.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.inbox_outlined, size: 64, color: Colors.grey.shade400),
-                      const SizedBox(height: 16),
-                      Text(
-                        _selectedSegment == 0
-                            ? 'No pending invitations'
-                            : _selectedSegment == 1
-                                ? 'No active jobs'
-                                : 'No past jobs',
-                        style: TextStyle(fontSize: 18, color: Colors.grey.shade600),
-                      ),
-                    ],
-                  ),
-                );
+                isMock = true;
               }
 
               return ListView.builder(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                itemCount: docs.length,
+                itemCount: isMock ? 1 : docs.length,
                 itemBuilder: (context, index) {
-                  final data = docs[index].data() as Map<String, dynamic>;
+                  final data = isMock
+                      ? {
+                          'title': 'Mock Job for Tutorial',
+                          'status': _selectedSegment == 0 ? 'open' : _selectedSegment == 1 ? 'active' : 'completed',
+                          'category': 'General',
+                          'city': 'New York',
+                          'state': 'NY'
+                        }
+                      : docs[index].data() as Map<String, dynamic>;
+                  final docId = isMock ? 'mock_job_id' : docs[index].id;
+
                   return InkWell(
                     borderRadius: BorderRadius.circular(12),
                     onTap: () {
+                      if (isMock) {
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This is a mock job for the tutorial!')));
+                        return;
+                      }
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => JobDetailScreen(jobId: docs[index].id),
+                          builder: (_) => JobDetailScreen(jobId: docId),
                         ),
                       );
                     },

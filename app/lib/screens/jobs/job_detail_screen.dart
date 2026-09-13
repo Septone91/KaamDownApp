@@ -501,44 +501,45 @@ class JobDetailScreen extends StatelessWidget {
                           if (!userSnap.hasData || !userSnap.data!.exists) {
                             return const Text(
                               'Could not load user contact info.',
-                              style: TextStyle(color: Colors.red),
                             );
                           }
                           final userData =
                               userSnap.data!.data() as Map<String, dynamic>;
-                          final fbUrl = (userData['facebookUrl'] ?? '')
-                              .toString();
+                          final fbUrl = (userData['facebookUrl'] ?? '').toString();
+                          final isFbVerified = userData['isFacebookVerified'] == true;
                           final name = userData['name'] ?? 'User';
                           final isClient = uid != data['clientId'];
 
-                          if (fbUrl.isEmpty) {
+                          if (!isFbVerified && fbUrl.isEmpty) {
                             return _buildDetailRow(
                               Icons.facebook,
                               '$name\'s Facebook Profile',
-                              isClient ? 'Client has not linked a Facebook profile.' : 'Contractor has not linked a Facebook profile.',
+                              isClient ? 'Client has not verified their Facebook profile.' : 'Contractor has not verified their Facebook profile.',
                               valueColor: Colors.redAccent,
                             );
                           }
 
                           return InkWell(
                             onTap: () async {
-                              final cleanUrl = fbUrl.trim();
-                              final Uri url = Uri.parse(
-                                cleanUrl.startsWith('http')
-                                    ? cleanUrl
-                                    : 'https://$cleanUrl',
-                              );
-                              if (await canLaunchUrl(url)) {
-                                await launchUrl(
-                                  url,
-                                  mode: LaunchMode.externalApplication,
+                              if (fbUrl.isNotEmpty) {
+                                final cleanUrl = fbUrl.trim();
+                                final Uri url = Uri.parse(
+                                  cleanUrl.startsWith('http')
+                                      ? cleanUrl
+                                      : 'https://$cleanUrl',
                                 );
+                                if (await canLaunchUrl(url)) {
+                                  await launchUrl(
+                                    url,
+                                    mode: LaunchMode.externalApplication,
+                                  );
+                                }
                               }
                             },
                             child: _buildDetailRow(
                               Icons.facebook,
                               '$name\'s Facebook Profile',
-                              fbUrl,
+                              fbUrl.isNotEmpty ? fbUrl : 'Verified via Facebook',
                               valueColor: Colors.blueAccent,
                             ),
                           );

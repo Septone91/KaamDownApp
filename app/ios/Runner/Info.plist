@@ -66,5 +66,27 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	
+	<!-- Facebook SDK Configuration -->
+	<key>FacebookAppID</key>
+	<string>4539684539623896</string>
+	<key>FacebookClientToken</key>
+	<string>684b6c81e5d59849c1dfbc08ac7bdc4d</string>
+	<key>FacebookDisplayName</key>
+	<string>Kaam Down</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+	  <string>fbapi</string>
+	  <string>fb-messenger-share-api</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+	  <dict>
+	    <key>CFBundleURLSchemes</key>
+	    <array>
+	      <string>fb4539684539623896</string>
+	    </array>
+	  </dict>
+	</array>
 </dict>
 </plist>

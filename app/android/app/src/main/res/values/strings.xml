@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kaam Down</string>
+    <string name="facebook_app_id">4539684539623896</string>
+    <string name="facebook_client_token">684b6c81e5d59849c1dfbc08ac7bdc4d</string>
+    <string name="facebook_login_protocol_scheme">fb4539684539623896</string>
+</resources>

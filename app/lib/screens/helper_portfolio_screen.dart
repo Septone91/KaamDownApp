@@ -4,7 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/widgets/onboarding_progress_bar.dart';
-import 'package:app/screens/dashboard_screen.dart';
+
 
 class HelperPortfolioScreen extends StatefulWidget {
   const HelperPortfolioScreen({super.key});
@@ -50,26 +50,7 @@ class _HelperPortfolioScreenState extends State<HelperPortfolioScreen> {
       );
 
       if (mounted) {
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Profile Complete!'),
-            content: const Text(
-              'You are all set up. You can change these in the Profile Tab later on.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  // The AuthWrapper naturally transitions to Dashboard now, but we'll pop until first
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                },
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        );
+        Navigator.of(context).popUntil((route) => route.isFirst);
       }
     } catch (e) {
       if (mounted) {

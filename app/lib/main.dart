@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:app/l10n/app_localizations.dart';
 
 import 'package:app/firebase_options.dart';
 import 'package:app/core/theme.dart';
@@ -35,6 +37,15 @@ class KaamDownApp extends StatelessWidget {
         title: 'Kaam Down',
         theme: AppTheme.theme,
         debugShowCheckedModeBanner: false,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [
+          Locale('en', ''),
+        ],
         home: const AuthWrapper(),
       ),
     );
@@ -54,7 +65,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(seconds: 3), () {
+    Future.delayed(const Duration(milliseconds: 8700), () {
       if (mounted) {
         setState(() {
           _showSplash = false;
@@ -66,6 +77,10 @@ class _AuthWrapperState extends State<AuthWrapper> {
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
+
+    if (_showSplash) {
+      return const SplashScreen();
+    }
 
     if (authProvider.isAuthenticated) {
       if (authProvider.isAdmin) {
@@ -82,10 +97,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
         return const HelperSkillsScreen();
       }
       return const DashboardScreen();
-    }
-
-    if (_showSplash) {
-      return const SplashScreen();
     }
 
     return const LandingScreen();

@@ -22,6 +22,7 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
 
   String? _selectedState;
   bool _isLoading = false;
+  final _facebookController = TextEditingController();
 
   final List<String> _usStates = [
     'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
@@ -36,7 +37,7 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
     _nameController.dispose();
     _cityController.dispose();
     _zipController.dispose();
-    _fbUrlController.dispose();
+    _facebookController.dispose();
     super.dispose();
   }
 
@@ -52,7 +53,8 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
         city: _cityController.text.trim(),
         state: _selectedState!,
         zip: _zipController.text.trim(),
-        facebookUrl: isContractor ? '' : _fbUrlController.text.trim(), // Empty for contractor, populated in Bio screen
+        isFacebookVerified: true,
+        facebookUrl: isContractor ? '' : _facebookController.text.trim(),
       );
       // Navigation is automatically handled by AuthWrapper in main.dart
       // when `profileCompleted` flips to true!
@@ -169,23 +171,21 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Facebook URL (Only for Host)
-              if (!isContractor)
+              // Facebook Profile URL (Only for Host)
+              if (!isContractor) ...[
                 TextFormField(
-                  controller: _fbUrlController,
+                  controller: _facebookController,
                   decoration: const InputDecoration(
                     labelText: 'Facebook Profile URL',
-                    hintText: 'https://facebook.com/yourprofile',
+                    hintText: 'https://facebook.com/...',
                   ),
-                  keyboardType: TextInputType.url,
                   validator: (val) {
-                    if (val == null || val.isEmpty) return 'Required';
-                    if (!val.toLowerCase().contains('facebook.com')) {
-                      return 'Must be a valid Facebook URL';
-                    }
+                    if (val == null || val.isEmpty) return 'Facebook Profile URL is required';
+                    if (!val.toLowerCase().contains('facebook.com/')) return 'Please enter a valid Facebook URL';
                     return null;
                   },
                 ),
+              ],
 
               const SizedBox(height: 48),
               ElevatedButton(

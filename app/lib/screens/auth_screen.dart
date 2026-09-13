@@ -241,8 +241,20 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
-                  onPressed: () {
-                    // Implement Facebook Sign In
+                  onPressed: () async {
+                    setState(() => _isLoading = true);
+                    try {
+                      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                      await authProvider.signInWithFacebook(widget.role);
+                      if (mounted) {
+                        Navigator.of(context).popUntil((route) => route.isFirst);
+                      }
+                    } catch (e) {
+                      setState(() => _isLoading = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+                      );
+                    }
                   },
                   icon: const Icon(Icons.facebook, size: 28),
                   label: const Text('Continue with Facebook'),

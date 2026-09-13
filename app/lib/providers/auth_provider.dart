@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:app/utils/location_utils.dart';
+import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 
 class AuthProvider extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -31,6 +32,7 @@ class AuthProvider extends ChangeNotifier {
   List<String> _skills = [];
   List<String> _portfolioUrls = [];
   bool _isAvailable = false;
+  bool _isFacebookVerified = false;
   String? _facebookUrl;
   String? _gender;
   List<String> _languages = [];
@@ -62,6 +64,8 @@ class AuthProvider extends ChangeNotifier {
   List<String> get skills => _skills;
   List<String> get portfolioUrls => _portfolioUrls;
   bool get isAvailable => _isAvailable;
+  bool get isFacebookVerified => _isFacebookVerified;
+  bool get isFacebookUser => _user?.providerData.any((p) => p.providerId == 'facebook.com') ?? false;
   String? get facebookUrl => _facebookUrl;
   String? get gender => _gender;
   List<String> get languages => _languages;
@@ -110,6 +114,7 @@ class AuthProvider extends ChangeNotifier {
 
           _helperProfileCompleted = data['helperProfileCompleted'] ?? false;
           _bio = data['bio'] as String?;
+          _isFacebookVerified = data['isFacebookVerified'] ?? false;
           _facebookUrl = data['facebookUrl'] as String?;
           _skills = List<String>.from(data['skills'] ?? []);
           _portfolioUrls = List<String>.from(data['portfolioUrls'] ?? []);
@@ -202,6 +207,48 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> signInWithFacebook(String initialMode) async {
+    try {
+      final LoginResult result = await FacebookAuth.instance.login();
+      if (result.status == LoginStatus.success) {
+        final OAuthCredential credential = FacebookAuthProvider.credential(result.accessToken!.tokenString);
+        final UserCredential userCredential = await _auth.signInWithCredential(credential);
+        
+        final userDoc = await _firestore.collection('users').doc(userCredential.user!.uid).get();
+        if (!userDoc.exists) {
+          final userData = await FacebookAuth.instance.getUserData(fields: "name");
+          await _firestore.collection('users').doc(userCredential.user!.uid).set({
+            'email': userCredential.user!.email ?? '',
+            'name': userData['name'],
+            'activeMode': initialMode,
+            'profileCompleted': false,
+            'helperProfileCompleted': false,
+            'isAvailable': false,
+            'clientRating': 0.0,
+            'clientReviewCount': 0,
+            'contractorRating': 0.0,
+            'contractorReviewCount': 0,
+            'isFacebookVerified': true,
+            'facebookUrl': 'https://facebook.com/${userData['id']}',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          _activeMode = initialMode;
+          _profileCompleted = false;
+          _helperProfileCompleted = false;
+          _isAvailable = false;
+          _isFacebookVerified = true;
+          _facebookUrl = 'https://facebook.com/${userData['id']}';
+          _name = userData['name'] as String?;
+        }
+        notifyListeners();
+      } else {
+        throw Exception(result.message ?? 'Facebook login failed');
+      }
+    } catch (e) {
+      throw Exception('Facebook Login Error: $e');
+    }
+  }
+
   Future<void> switchMode(String targetMode) async {
     if (_activeMode == targetMode) return;
     _activeMode = targetMode;
@@ -215,11 +262,27 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<String?> linkFacebookAccount() async {
+    try {
+      final LoginResult result = await FacebookAuth.instance.login();
+      if (result.status == LoginStatus.success) {
+        final userData = await FacebookAuth.instance.getUserData(fields: "id,name");
+        final String fbId = userData['id'];
+        return 'https://facebook.com/$fbId';
+      } else {
+        throw Exception(result.message ?? 'Facebook login failed');
+      }
+    } catch (e) {
+      throw Exception('Facebook Login Error: $e');
+    }
+  }
+
   Future<void> updateProfileDetails({
     required String name,
     required String city,
     required String state,
     required String zip,
+    required bool isFacebookVerified,
     required String facebookUrl,
   }) async {
     if (_user == null) return;
@@ -246,6 +309,7 @@ class AuthProvider extends ChangeNotifier {
         'zip': zip,
         if (lat != null) 'latitude': lat,
         if (lng != null) 'longitude': lng,
+        'isFacebookVerified': isFacebookVerified,
         'facebookUrl': facebookUrl,
         'profileCompleted': true,
       }).timeout(const Duration(seconds: 10));
@@ -255,6 +319,8 @@ class AuthProvider extends ChangeNotifier {
       _zip = zip;
       if (lat != null) _latitude = lat;
       if (lng != null) _longitude = lng;
+      _isFacebookVerified = isFacebookVerified;
+      _facebookUrl = facebookUrl;
       _profileCompleted = true;
       notifyListeners();
     } catch (e) {
@@ -352,6 +418,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> updateHelperBio({
     required String bio,
+    required bool isFacebookVerified,
     required String facebookUrl,
     required String gender,
     required List<String> languages,
@@ -360,11 +427,13 @@ class AuthProvider extends ChangeNotifier {
     try {
       await _firestore.collection('users').doc(_user!.uid).update({
         'bio': bio,
+        'isFacebookVerified': isFacebookVerified,
         'facebookUrl': facebookUrl,
         'gender': gender,
         'languages': languages,
       }).timeout(const Duration(seconds: 10));
       _bio = bio;
+      _isFacebookVerified = isFacebookVerified;
       _facebookUrl = facebookUrl;
       _gender = gender;
       _languages = languages;
@@ -471,21 +540,29 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteAccount() async {
-    if (_user == null) return;
-    try {
-      final uid = _user!.uid;
+  Future<void> deleteAccount({String? password}) async {
+    final uid = _user?.uid;
+    if (uid == null) return;
 
-      // 1. Delete active jobs
-      final jobsSnapshot = await _firestore
-          .collection('jobs')
-          .where('employerId', isEqualTo: uid)
-          .get();
-      for (final doc in jobsSnapshot.docs) {
-        final status = doc.data()['status'];
-        if (status != 'completed' && status != 'historical') {
-          await doc.reference.delete();
+    try {
+      // 1. Re-authenticate
+      if (isFacebookUser) {
+        final LoginResult result = await FacebookAuth.instance.login();
+        if (result.status == LoginStatus.success) {
+          final OAuthCredential credential = FacebookAuthProvider.credential(result.accessToken!.tokenString);
+          await _user!.reauthenticateWithCredential(credential);
+        } else {
+          throw Exception('Facebook re-authentication failed.');
         }
+      } else {
+        if (password == null || password.isEmpty) {
+          throw Exception('Password is required for account deletion.');
+        }
+        AuthCredential credential = EmailAuthProvider.credential(
+          email: _user!.email!,
+          password: password,
+        );
+        await _user!.reauthenticateWithCredential(credential);
       }
 
       // 2. Delete available_contractors document (if any)
@@ -499,15 +576,7 @@ class AuthProvider extends ChangeNotifier {
       } catch (_) {}
 
       // 4. Delete Auth user
-      try {
-        await _user!.delete();
-      } catch (e) {
-        // If delete fails (e.g., requires-recent-login), sign them out to force re-auth
-        await _auth.signOut();
-        _user = null;
-        notifyListeners();
-        throw Exception('Data deleted, but Auth deletion failed: $e. Please log in again to fully delete your account.');
-      }
+      await _user!.delete();
 
       // Sign out and clear local state
       try {
@@ -547,6 +616,9 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    try {
+      await FacebookAuth.instance.logOut();
+    } catch (_) {}
     await _auth.signOut();
   }
 }

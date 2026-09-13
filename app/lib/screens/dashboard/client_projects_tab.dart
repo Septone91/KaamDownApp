@@ -6,6 +6,9 @@ import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/jobs/create_job_post_screen.dart';
 import 'package:app/screens/jobs/job_detail_screen.dart';
 import 'package:app/services/job_draft_service.dart';
+import 'package:showcaseview/showcaseview.dart';
+import 'package:app/services/tour_keys.dart';
+import 'package:app/l10n/app_localizations.dart';
 
 class ClientProjectsTab extends StatefulWidget {
   const ClientProjectsTab({super.key});
@@ -73,16 +76,21 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
                 'Your Projects',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-              ElevatedButton.icon(
-                onPressed: _routeToCreateJob,
-                icon: const Icon(Icons.add, size: 20),
-                label: const Text('Create Job Post'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).primaryColor,
-                  foregroundColor: Colors.white,
-                  elevation: 2,
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              Showcase(
+                key: TourKeys.hostCreateJob,
+                title: AppLocalizations.of(context)!.hostTour5Title,
+                description: AppLocalizations.of(context)!.hostTour5Body,
+                child: ElevatedButton.icon(
+                  onPressed: _routeToCreateJob,
+                  icon: const Icon(Icons.add, size: 20),
+                  label: const Text('Create Job Post'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).primaryColor,
+                    foregroundColor: Colors.white,
+                    elevation: 2,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  ),
                 ),
               ),
             ],
@@ -90,18 +98,28 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                _buildSegment(0, 'Open Posts'),
-                _buildSegment(1, 'Active Jobs'),
-                _buildSegment(2, 'Job History'),
-              ],
+          child: Showcase(
+            key: TourKeys.hostProjectsTabs,
+            title: AppLocalizations.of(context)!.hostTour6Title,
+            description: AppLocalizations.of(context)!.hostTour6Body,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade200,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Showcase(
+                    key: TourKeys.hostOpenPosts,
+                    title: AppLocalizations.of(context)!.hostTour7Title,
+                    description: AppLocalizations.of(context)!.hostTour7Body,
+                    child: _buildSegment(0, 'Open Posts'),
+                  ),
+                  _buildSegment(1, 'Active Jobs'),
+                  _buildSegment(2, 'Job History'),
+                ],
+              ),
             ),
           ),
         ),
@@ -124,27 +142,12 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
                 }).toList();
               }
               
+              bool isMock = false;
               if (docs.isEmpty && (_selectedSegment != 0 || _localDraft == null)) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.assignment_outlined, size: 64, color: Colors.grey.shade400),
-                      const SizedBox(height: 16),
-                      Text(
-                        _selectedSegment == 0
-                            ? 'No open posts'
-                            : _selectedSegment == 1
-                                ? 'No active jobs'
-                                : 'No past jobs',
-                        style: TextStyle(fontSize: 18, color: Colors.grey.shade600),
-                      ),
-                    ],
-                  ),
-                );
+                isMock = true;
               }
               
-              int itemCount = docs.length;
+              int itemCount = isMock ? 1 : docs.length;
               if (_selectedSegment == 0 && _localDraft != null) {
                 itemCount += 1; // Add 1 for the draft
               }
@@ -161,14 +164,28 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
                     index -= 1; // offset for the rest
                   }
 
-                  final data = docs[index].data() as Map<String, dynamic>;
-                  return InkWell(
+                  final data = isMock
+                      ? {
+                          'title': 'Mock Job for Tutorial',
+                          'status': _selectedSegment == 0 ? 'open' : _selectedSegment == 1 ? 'active' : 'completed',
+                          'category': 'General',
+                          'city': 'New York',
+                          'state': 'NY'
+                        }
+                      : docs[index].data() as Map<String, dynamic>;
+                  final docId = isMock ? 'mock_job_id' : docs[index].id;
+
+                  Widget card = InkWell(
                     borderRadius: BorderRadius.circular(12),
                     onTap: () {
+                      if (isMock) {
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This is a mock job for the tutorial!')));
+                        return;
+                      }
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => JobDetailScreen(jobId: docs[index].id),
+                          builder: (_) => JobDetailScreen(jobId: docId),
                         ),
                       );
                     },
@@ -211,9 +228,10 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
                                   InkWell(
                                     borderRadius: BorderRadius.circular(20),
                                     onTap: () async {
+                                      if (isMock) return;
                                       await FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: '(default)')
                                           .collection('jobs')
-                                          .doc(docs[index].id)
+                                          .doc(docId)
                                           .update({'status': 'archived'});
                                     },
                                     child: Container(
@@ -240,6 +258,8 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
                       ),
                     ),
                   );
+                  
+                  return card;
                 },
               );
             },

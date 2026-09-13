@@ -9,6 +9,9 @@ import 'package:app/screens/dashboard/privacy_security_screen.dart';
 import 'package:app/screens/dashboard/help_support_screen.dart';
 import 'package:app/screens/dashboard/edit_bio_screen.dart';
 import 'package:app/screens/dashboard/edit_skills_menu_screen.dart';
+import 'package:showcaseview/showcaseview.dart';
+import 'package:app/services/tour_keys.dart';
+import 'package:app/l10n/app_localizations.dart';
 
 class ContractorProfileTab extends StatefulWidget {
   const ContractorProfileTab({super.key});
@@ -145,38 +148,85 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
     );
   }
 
-  void _confirmDeleteAccount(BuildContext context) {
+  void _showDeleteAccountDialog(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final bool isFbUser = authProvider.isFacebookUser;
+    final TextEditingController passwordController = TextEditingController();
+    bool isDeleting = false;
+    
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Account', style: TextStyle(color: Colors.red)),
-        content: const Text(
-          'Are you sure you want to permanently delete your account? '
-          'This will remove your profile, available contractor listing, and received ratings. '
-          'This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              try {
-                final authProvider = Provider.of<AuthProvider>(context, listen: false);
-                await authProvider.deleteAccount();
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error: ${e.toString().replaceAll('Exception: ', '')}')),
-                  );
-                }
-              }
-            },
-            child: const Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-          ),
-        ],
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            title: const Text('Delete Account', style: TextStyle(color: Colors.red)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Are you sure you want to permanently delete your account? '
+                  'This will remove your profile, available contractor listing, and received ratings. '
+                  'This action cannot be undone.',
+                ),
+                if (!isFbUser) ...[
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: passwordController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Enter your password to confirm',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ] else ...[
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Since you signed in with Facebook, you will be asked to authenticate with Facebook to confirm deletion.',
+                    style: TextStyle(fontStyle: FontStyle.italic, color: Colors.grey),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: isDeleting ? null : () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                onPressed: isDeleting
+                    ? null
+                    : () async {
+                        if (!isFbUser && passwordController.text.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Please enter your password')),
+                          );
+                          return;
+                        }
+                        setState(() => isDeleting = true);
+                        try {
+                          final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                          await authProvider.deleteAccount(password: isFbUser ? null : passwordController.text);
+                          if (context.mounted) {
+                            Navigator.pop(ctx);
+                          }
+                        } catch (e) {
+                          setState(() => isDeleting = false);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Error: ${e.toString().replaceAll('Exception: ', '')}')),
+                            );
+                          }
+                        }
+                      },
+                child: isDeleting
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Text('Delete', style: TextStyle(color: Colors.white)),
+              ),
+            ],
+          );
+        }
       ),
     );
   }
@@ -228,8 +278,15 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Showcase(
+              key: TourKeys.helperProfileArea,
+              title: AppLocalizations.of(context)!.helperTour8Title,
+              description: AppLocalizations.of(context)!.helperTour8Body,
+              targetPadding: EdgeInsets.zero,
+              child: const SizedBox.shrink(),
+            ),
             Center(
-              child: Stack(
+                child: Stack(
                 alignment: Alignment.bottomRight,
                 children: [
                   CircleAvatar(
@@ -412,8 +469,12 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
             const SizedBox(height: 32),
             const Divider(),
             const SizedBox(height: 16),
-            Container(
-              decoration: BoxDecoration(
+            Showcase(
+              key: TourKeys.helperSwitchHost,
+              title: AppLocalizations.of(context)!.helperTour9Title,
+              description: AppLocalizations.of(context)!.helperTour9Body,
+              child: Container(
+                decoration: BoxDecoration(
                 color: Theme.of(context).primaryColor.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -426,6 +487,7 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
                   await authProvider.switchMode('client');
                 },
               ),
+            ),
             ),
             const SizedBox(height: 16),
             ListTile(
@@ -474,7 +536,7 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
               ),
               title: const Text('Delete Account', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.red)),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () => _confirmDeleteAccount(context),
+              onTap: () => _showDeleteAccountDialog(context),
             ),
             const SizedBox(height: 32),
           ],

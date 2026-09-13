@@ -48,7 +48,7 @@ class _ReviewRatingScreenState extends State<ReviewRatingScreen> {
     final String targetLabel = widget.isClient ? 'Helper' : 'Host';
 
     return Scaffold(
-      appBar: AppBar(title: Text('Rate your \$targetLabel')),
+      appBar: AppBar(title: Text('Rate your $targetLabel')),
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
@@ -56,7 +56,7 @@ class _ReviewRatingScreenState extends State<ReviewRatingScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'How was your experience with the \$targetLabel?',
+                'How was your experience with the $targetLabel?',
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,

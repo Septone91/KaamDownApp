@@ -7,6 +7,9 @@ import 'package:app/screens/dashboard/notifications_screen.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/providers/category_provider.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:showcaseview/showcaseview.dart';
+import 'package:app/services/tour_keys.dart';
+import 'package:app/l10n/app_localizations.dart';
 
 class ClientMarketTab extends StatefulWidget {
   const ClientMarketTab({super.key});
@@ -289,9 +292,14 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Available Helpers',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              Showcase(
+                key: TourKeys.hostMarketSection,
+                title: AppLocalizations.of(context)!.hostTour1Title,
+                description: AppLocalizations.of(context)!.hostTour1Body,
+                child: const Text(
+                  'Available Helpers',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
               ),
               Expanded(
                 child: FittedBox(
@@ -300,13 +308,18 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                   child: Row(
                     children: [
 
-                      Badge(
-                        isLabelVisible: _selectedSkills.isNotEmpty || _selectedGenders.isNotEmpty || _selectedLanguages.isNotEmpty || _maxDistance < 100,
-                        label: Text('${_selectedSkills.length + _selectedGenders.length + _selectedLanguages.length + (_maxDistance < 100 ? 1 : 0)}'),
-                        child: TextButton.icon(
-                          onPressed: _showFilterSheet,
-                          icon: const Icon(Icons.filter_list),
-                          label: const Text('Filter'),
+                      Showcase(
+                        key: TourKeys.hostFilter,
+                        title: AppLocalizations.of(context)!.hostTour2Title,
+                        description: AppLocalizations.of(context)!.hostTour2Body,
+                        child: Badge(
+                          isLabelVisible: _selectedSkills.isNotEmpty || _selectedGenders.isNotEmpty || _selectedLanguages.isNotEmpty || _maxDistance < 100,
+                          label: Text('${_selectedSkills.length + _selectedGenders.length + _selectedLanguages.length + (_maxDistance < 100 ? 1 : 0)}'),
+                          child: TextButton.icon(
+                            onPressed: _showFilterSheet,
+                            icon: const Icon(Icons.filter_list),
+                            label: const Text('Filter'),
+                          ),
                         ),
                       ),
                     ],
@@ -381,30 +394,30 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                   }
                 }
 
+                bool isMock = false;
                 if (filteredDocs.isEmpty) {
-                  return ListView(
-                    children: [
-                      SizedBox(
-                        height: MediaQuery.of(context).size.height * 0.3,
-                      ),
-                      Center(
-                        child: Text(
-                          'No Helpers available within $_maxDistance miles.',
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
+                  isMock = true;
                 }
 
                 return ListView.builder(
                   padding: const EdgeInsets.all(16.0),
-                  itemCount: filteredDocs.length,
+                  itemCount: isMock ? 1 : filteredDocs.length,
                   itemBuilder: (context, index) {
-                    final data = filteredDocs[index].data() as Map<String, dynamic>;
+                    final data = isMock 
+                        ? {
+                            'name': 'Alex (Mock Helper)',
+                            'city': 'New York',
+                            'state': 'NY',
+                            'bio': 'This is a mock helper so you can see how cards look in the Market!',
+                            'skills': ['Plumbing', 'Yard Work'],
+                            'averageRating': 4.9,
+                            'reviewCount': 24,
+                            'payType': 'rate',
+                            'payRate': '\$25/hr',
+                          }
+                        : filteredDocs[index].data() as Map<String, dynamic>;
+                    
+                    final docId = isMock ? 'mock_id' : filteredDocs[index].id;
                     final name = data['name'] ?? 'Unknown Helper';
                     final city = data['city'] ?? '';
                     final state = data['state'] ?? '';
@@ -418,7 +431,9 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                     final lat = (data['latitude'] as num?)?.toDouble();
                     final lng = (data['longitude'] as num?)?.toDouble();
                     String distanceStr = '';
-                    if (lat != null && lng != null && authProvider.latitude != null && authProvider.longitude != null) {
+                    if (isMock) {
+                      distanceStr = '2.5 miles away';
+                    } else if (lat != null && lng != null && authProvider.latitude != null && authProvider.longitude != null) {
                       final distanceMeters = Geolocator.distanceBetween(
                         authProvider.latitude!,
                         authProvider.longitude!,
@@ -429,7 +444,7 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                       distanceStr = '${distanceMiles.toStringAsFixed(1)} miles away';
                     }
 
-                    return Card(
+                    Widget card = Card(
                       margin: const EdgeInsets.only(bottom: 16),
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
@@ -505,18 +520,22 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                                     ],
                                   ),
                                 ),
-                                ElevatedButton(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => HelperDetailScreen(
-                                          helperId: filteredDocs[index].id,
-                                          helperData: data,
+                                  ElevatedButton(
+                                    onPressed: () {
+                                      if (isMock) {
+                                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This is a mock helper for the tutorial!')));
+                                        return;
+                                      }
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => HelperDetailScreen(
+                                            helperId: docId,
+                                            helperData: data,
+                                          ),
                                         ),
-                                      ),
-                                    );
-                                  },
+                                      );
+                                    },
                                   style: ElevatedButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 16,
@@ -555,7 +574,18 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                         ),
                       ),
                     );
-                  },
+
+                    if (index == 0) {
+                        card = Showcase(
+                          key: TourKeys.hostHelperCard,
+                          title: AppLocalizations.of(context)!.hostTour3Title,
+                          description: AppLocalizations.of(context)!.hostTour3Body,
+                          child: card,
+                        );
+                      }
+
+                      return card;
+                    },
                 );
               },
             ),

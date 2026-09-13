@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/providers/category_provider.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:geocoding/geocoding.dart';
+
 import 'package:app/services/job_draft_service.dart';
 import 'package:app/utils/location_utils.dart';
 import 'package:app/widgets/onboarding_progress_bar.dart';
