@@ -6,6 +6,7 @@ import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/jobs/job_detail_screen.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:app/services/tour_keys.dart';
+import 'package:app/services/tour_service.dart';
 import 'package:app/l10n/app_localizations.dart';
 
 class ContractorProjectsTab extends StatefulWidget {
@@ -100,7 +101,10 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
 
               bool isMock = false;
               if (docs.isEmpty) {
-                isMock = true;
+                final userId = Provider.of<AuthProvider>(context, listen: false).user?.uid;
+                if (userId != null && !TourService.hasSeenHelperProjectsTourSync(userId)) {
+                  isMock = true;
+                }
               }
 
               return ListView.builder(
@@ -148,6 +152,7 @@ class _ContractorProjectsTabState extends State<ContractorProjectsTab> {
                                   child: Text(
                                     data['title'] ?? 'Untitled Job',
                                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                    maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),

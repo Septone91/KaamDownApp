@@ -16,10 +16,12 @@ import 'package:app/screens/dashboard_screen.dart';
 import 'package:app/screens/registration_details_screen.dart';
 import 'package:app/screens/helper_skills_screen.dart';
 import 'package:app/screens/admin/admin_console_screen.dart';
+import 'package:app/services/tour_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await TourService.init();
   runApp(const KaamDownApp());
 }
 

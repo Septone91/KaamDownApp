@@ -44,6 +44,6 @@
   "hostTour8Body": "Manage your Host settings and information.",
   "hostTour9Title": "Switch Modes",
   "hostTour9Body": "If you are looking to provide a service, you can tap on it to create your Helper Profile.",
-  "hostTour10Title": "Complete Job",
-  "hostTour10Body": "Once the job is done, you can tap on it and Complete it."
+  "hostTour10Title": "Job Complete",
+  "hostTour10Body": "Once the job is done, you can tap on it and select \"Job Complete\"."
 }

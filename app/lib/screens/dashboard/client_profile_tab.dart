@@ -366,24 +366,84 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
               title: AppLocalizations.of(context)!.hostTour9Title,
               description: AppLocalizations.of(context)!.hostTour9Body,
               child: Container(
+                height: 50,
                 decoration: BoxDecoration(
-                color: Theme.of(context).primaryColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
+                  color: Colors.grey.shade200,
+                  borderRadius: BorderRadius.circular(25),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).primaryColor,
+                          borderRadius: BorderRadius.circular(25),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: const Text(
+                          'Host (Hire)',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                          onTap: () async {
+                            if (!authProvider.helperProfileCompleted) {
+                              Navigator.push(context, MaterialPageRoute(builder: (_) => const HelperSkillsScreen()));
+                            } else {
+                              final confirm = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Switch to Helper Mode?'),
+                                  content: const Text('Are you sure you want to switch to Helper mode to earn?'),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(ctx, false),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).primaryColor, foregroundColor: Colors.white),
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: const Text('Switch'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirm == true) {
+                                await authProvider.switchMode('contractor');
+                              }
+                            }
+                          },
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(25),
+                          ),
+                          child: Text(
+                            'Helper (Earn)',
+                            style: TextStyle(
+                              color: Colors.grey.shade700,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              child: ListTile(
-                leading: Icon(Icons.handyman, color: Theme.of(context).primaryColor),
-                title: const Text('Switch to Helper Mode', style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: const Text('Offer your skills and earn'),
-                trailing: const Icon(Icons.swap_horiz, size: 28),
-                onTap: () async {
-                  if (!authProvider.helperProfileCompleted) {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const HelperSkillsScreen()));
-                  } else {
-                    await authProvider.switchMode('contractor');
-                  }
-                },
-              ),
-            ),
             ),
             const SizedBox(height: 16),
             _buildActionItem(

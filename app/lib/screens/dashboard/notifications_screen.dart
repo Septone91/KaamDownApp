@@ -113,17 +113,17 @@ class NotificationsScreen extends StatelessWidget {
                         switch (type) {
                           case 'job_accepted':
                             color = Colors.green;
-                            label = 'Job Accepted';
+                            label = 'Job Accepted (Helper)';
                             icon = Icons.check_circle;
                             break;
                           case 'new_application':
                             color = Colors.blue;
-                            label = 'New Application';
+                            label = 'New Application (Host)';
                             icon = Icons.person_add;
                             break;
                           case 'private_job_invite':
                             color = Colors.amber.shade700;
-                            label = 'Private Invite';
+                            label = 'Private Invite (Helper)';
                             icon = Icons.star;
                             break;
                           default:
@@ -184,6 +184,46 @@ class NotificationsScreen extends StatelessWidget {
                         if (!isRead) {
                           await doc.reference.update({'read': true});
                         }
+
+                        String? targetMode;
+                        if (type == 'new_application') {
+                          targetMode = 'client';
+                        } else if (type == 'job_accepted' || type == 'private_job_invite') {
+                          targetMode = 'contractor';
+                        }
+
+                        if (targetMode != null && authProvider.activeMode != targetMode && context.mounted) {
+                          final modeName = targetMode == 'client' ? 'Host' : 'Helper';
+                          final confirm = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: Text('Switch to $modeName Mode?'),
+                              content: Text('This notification is for your $modeName profile. Do you want to switch modes to view it?'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).primaryColor, foregroundColor: Colors.white),
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('Switch'),
+                                ),
+                              ],
+                            ),
+                          );
+
+                          if (confirm == true) {
+                            if (targetMode == 'contractor' && !authProvider.helperProfileCompleted && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please set up your Helper profile first.')));
+                                return;
+                            }
+                            await authProvider.switchMode(targetMode);
+                          } else {
+                            return;
+                          }
+                        }
+
                         if (data['jobId'] != null && context.mounted) {
                           Navigator.push(
                             context,

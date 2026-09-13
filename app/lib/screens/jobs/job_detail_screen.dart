@@ -26,30 +26,84 @@ class JobDetailScreen extends StatelessWidget {
     final authProvider = Provider.of<AuthProvider>(context);
     final String uid = authProvider.user?.uid ?? '';
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Job Details')),
-      body: StreamBuilder<DocumentSnapshot>(
-        stream: db.collection('jobs').doc(jobId).snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: \${snapshot.error}'));
-          }
-          if (!snapshot.hasData || !snapshot.data!.exists) {
-            return const Center(child: Text('Job not found or deleted.'));
-          }
+    return StreamBuilder<DocumentSnapshot>(
+      stream: db.collection('jobs').doc(jobId).snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (snapshot.hasError) {
+          return Scaffold(body: Center(child: Text('Error: ${snapshot.error}')));
+        }
+        if (!snapshot.hasData || !snapshot.data!.exists) {
+          return const Scaffold(body: Center(child: Text('Job not found or deleted.')));
+        }
 
-          final data = snapshot.data!.data() as Map<String, dynamic>;
-          final List<String> photoUrls = data['photoUrls'] != null
-              ? List<String>.from(data['photoUrls'])
-              : [];
-          final List<String> subcategories = data['subcategories'] != null
-              ? List<String>.from(data['subcategories'])
-              : [];
+        final data = snapshot.data!.data() as Map<String, dynamic>;
+        final List<String> photoUrls = data['photoUrls'] != null ? List<String>.from(data['photoUrls']) : [];
+        final List<String> subcategories = data['subcategories'] != null ? List<String>.from(data['subcategories']) : [];
 
-          return CustomScrollView(
+        bool showActions = uid == data['clientId'] &&
+            data['status'] != 'completed' &&
+            data['status'] != 'archived' &&
+            data['clientReviewStatus'] != 'completed' &&
+            data['contractorReviewStatus'] != 'completed';
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFF8F9FA),
+          appBar: AppBar(
+            title: const Text('Job Details'),
+            elevation: 0,
+            backgroundColor: Colors.white,
+            foregroundColor: Colors.black87,
+            actions: showActions
+                ? [
+                    IconButton(
+                      icon: const Icon(Icons.edit, color: Colors.blueAccent),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => CreateJobPostScreen(
+                              existingJobId: jobId,
+                              existingJobData: data,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete, color: Colors.redAccent),
+                      onPressed: () async {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Delete Job'),
+                            content: const Text('Are you sure you want to delete this job? This action cannot be undone.'),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancel'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirm == true) {
+                          await db.collection('jobs').doc(jobId).delete();
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                          }
+                        }
+                      },
+                    ),
+                  ]
+                : null,
+          ),
+          body: CustomScrollView(
             slivers: [
               if (photoUrls.isNotEmpty)
                 SliverToBoxAdapter(
@@ -71,493 +125,378 @@ class JobDetailScreen extends StatelessWidget {
                   ),
                 ),
               SliverPadding(
-                padding: const EdgeInsets.all(24.0),
+                padding: const EdgeInsets.all(16.0),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
+                    // Main Card
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                           BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4)),
+                        ],
+                      ),
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                data['title'] ?? 'Untitled Job',
-                                style: const TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              if (data['createdAt'] != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4.0),
-                                  child: Text(
-                                    'Posted ${DateFormat('MMM d, yyyy').format((data['createdAt'] as Timestamp).toDate())}',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: Colors.grey.shade600,
-                                    ),
+                              Expanded(
+                                child: Text(
+                                  data['title'] ?? 'Untitled Job',
+                                  style: const TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF2C3E50),
                                   ),
                                 ),
-                            ],
-                          ),
-                        ),
-                        if (uid == data['clientId'] &&
-                            data['status'] != 'completed' &&
-                            data['status'] != 'archived' &&
-                            data['clientReviewStatus'] != 'completed' &&
-                            data['contractorReviewStatus'] != 'completed')
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.edit,
-                                  color: Colors.blueAccent,
-                                ),
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => CreateJobPostScreen(
-                                        existingJobId: jobId,
-                                        existingJobData: data,
+                              ),
+                              const SizedBox(width: 16),
+                              Builder(
+                                builder: (context) {
+                                  if (data['budgetType'] == 'Quote Needed') {
+                                    return const Text(
+                                      'Quote',
+                                      style: TextStyle(
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF27AE60),
                                       ),
+                                    );
+                                  }
+                                  num budget = data['budgetAmount'] ?? 0;
+                                  String formattedBudget = budget % 1 == 0 ? budget.toInt().toString() : budget.toStringAsFixed(2);
+                                  return Text(
+                                    "\$$formattedBudget",
+                                    style: const TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF27AE60),
                                     ),
                                   );
-                                },
+                                }
                               ),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.delete,
-                                  color: Colors.redAccent,
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Posted ${data['createdAt'] != null ? DateFormat('MMM d, yyyy').format((data['createdAt'] as Timestamp).toDate()) : ''}',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey.shade500,
                                 ),
-                                onPressed: () async {
-                                  final confirm = await showDialog<bool>(
-                                    context: context,
-                                    builder: (ctx) => AlertDialog(
-                                      title: const Text('Delete Job'),
-                                      content: const Text('Are you sure you want to delete this job? This action cannot be undone.'),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () => Navigator.pop(ctx, false),
-                                          child: const Text('Cancel'),
-                                        ),
-                                        TextButton(
-                                          onPressed: () => Navigator.pop(ctx, true),
-                                          child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                              ),
+                              Text(
+                                data['budgetType'] ?? 'Fixed Price',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey.shade500,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                            child: Divider(),
+                          ),
+                          // Timing Row
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: Colors.green.shade50,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(Icons.access_time, color: Colors.green.shade700, size: 20),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('TIMING', style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      data['timingWindow'] ?? 'Flexible',
+                                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          // Location Row
+                          Builder(
+                            builder: (context) {
+                              String locationText = "${data['city'] ?? ''}, ${data['state'] ?? ''} ${data['zip'] ?? ''}";
+                              String distanceText = 'LOCATION';
+                              
+                              final jobLat = (data['latitude'] as num?)?.toDouble();
+                              final jobLng = (data['longitude'] as num?)?.toDouble();
+                              if (authProvider.latitude != null && authProvider.longitude != null && jobLat != null && jobLng != null) {
+                                final double distanceInMeters = Geolocator.distanceBetween(
+                                  authProvider.latitude!,
+                                  authProvider.longitude!,
+                                  jobLat,
+                                  jobLng,
+                                );
+                                final double distanceInMiles = distanceInMeters / 1609.34;
+                                distanceText = 'LOCATION · ${distanceInMiles.toStringAsFixed(1)} MILES AWAY';
+                              }
+                              return Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: Colors.green.shade50,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(Icons.location_on_outlined, color: Colors.green.shade700, size: 20),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(distanceText, style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          locationText,
+                                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
                                         ),
                                       ],
                                     ),
-                                  );
-                                  
-                                  if (confirm == true) {
-                                    await db.collection('jobs').doc(jobId).delete();
-                                    if (context.mounted) {
-                                      Navigator.pop(context);
-                                    }
-                                  }
-                                },
+                                  ),
+                                ],
+                              );
+                            }
+                          ),
+                          const SizedBox(height: 24),
+                          // Categories
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              Chip(
+                                label: Text(
+                                  data['category'] ?? 'General',
+                                  style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.w600),
+                                ),
+                                backgroundColor: Colors.green.shade50,
+                                side: BorderSide.none,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                              ),
+                              ...subcategories.map(
+                                (sub) => Chip(
+                                  label: Text(
+                                    sub,
+                                    style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.w600),
+                                  ),
+                                  backgroundColor: Colors.green.shade50,
+                                  side: BorderSide.none,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                                ),
                               ),
                             ],
                           ),
-                      ],
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.blue.shade50,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.blue.shade200),
-                      ),
-                      child: Text(
-                        data['category'] ?? 'General',
-                        style: TextStyle(
-                          color: Colors.blue.shade800,
-                          fontWeight: FontWeight.bold,
+                    const SizedBox(height: 24),
+
+                    // Invite Banner
+                    if (data['isPrivate'] == true && uid == data['invitedContractorId'])
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 24),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF7E6),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.star_border, color: Color(0xFFD68B52)),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Text(
+                                "You have been exclusively invited to this Job!",
+                                style: TextStyle(
+                                  color: Color(0xFFD68B52),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    if (uid != data['clientId']) ...[
-                      const SizedBox(height: 16),
-                      FutureBuilder<DocumentSnapshot>(
-                        future: db
-                            .collection('users')
-                            .doc(data['clientId'])
-                            .get(),
-                        builder: (context, userSnapshot) {
-                          if (userSnapshot.connectionState ==
-                              ConnectionState.waiting) {
-                            return Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade50,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.grey.shade200),
-                              ),
-                              child: const Center(
-                                child: SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
+                      
+                    // Host Profile
+                    FutureBuilder<DocumentSnapshot>(
+                      future: db.collection('users').doc(data['clientId']).get(),
+                      builder: (context, userSnap) {
+                        if (!userSnap.hasData || !userSnap.data!.exists) {
+                          return const SizedBox.shrink();
+                        }
+                        final clientData = userSnap.data!.data() as Map<String, dynamic>;
+                        final clientName = clientData['displayName'] ?? 'Client';
+                        final clientRating = (clientData['rating'] ?? 0.0) as double;
+                        final clientReviewCount = clientData['reviewCount'] ?? 0;
+                        
+                        return InkWell(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => UserReviewsScreen(
+                                  userId: data['clientId'],
+                                  userName: clientName,
+                                  isForHost: true,
                                 ),
                               ),
                             );
-                          }
-                          if (!userSnapshot.hasData ||
-                              !userSnapshot.data!.exists) {
-                            return const SizedBox.shrink();
-                          }
-                          final clientData =
-                              userSnapshot.data!.data() as Map<String, dynamic>;
-                          final clientName =
-                              clientData['displayName'] ?? 'Client';
-                          final clientRating =
-                              (clientData['rating'] ?? 0.0) as double;
-                          final clientReviewCount =
-                              clientData['reviewCount'] ?? 0;
-
-                          return InkWell(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => UserReviewsScreen(
-                                    userId: data['clientId'],
-                                    userName: clientName,
-                                    isForHost: true,
-                                  ),
-                                ),
-                              );
-                            },
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade50,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.grey.shade200),
+                          },
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 24,
+                                backgroundColor: Colors.green.shade50,
+                                backgroundImage: clientData['photoUrl'] != null ? NetworkImage(clientData['photoUrl']) : null,
+                                child: clientData['photoUrl'] == null ? Icon(Icons.person, color: Colors.green.shade700) : null,
                               ),
-                              child: Row(
-                                children: [
-                                  CircleAvatar(
-                                    radius: 20,
-                                    backgroundColor: Colors.blue.shade100,
-                                    backgroundImage:
-                                        clientData['photoUrl'] != null
-                                        ? NetworkImage(clientData['photoUrl'])
-                                        : null,
-                                    child: clientData['photoUrl'] == null
-                                        ? Icon(
-                                            Icons.person,
-                                            color: Colors.blue.shade800,
-                                          )
-                                        : null,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Posted by $clientName',
+                                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF2C3E50)),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Row(
                                       children: [
-                                        Text(
-                                          'Posted by $clientName',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16,
+                                        const Icon(Icons.star, color: Colors.grey, size: 14),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            '${clientRating.toStringAsFixed(1)} ($clientReviewCount reviews)',
+                                            style: const TextStyle(color: Colors.grey, fontSize: 13),
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                        ),
-                                        Row(
-                                          children: [
-                                            const Icon(
-                                              Icons.star,
-                                              color: Colors.amber,
-                                              size: 16,
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              '${clientRating.toStringAsFixed(1)} ($clientReviewCount reviews)',
-                                              style: TextStyle(
-                                                color: Colors.grey.shade700,
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                          ],
                                         ),
                                       ],
                                     ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right, color: Colors.grey, size: 20),
+                              const SizedBox(width: 16),
+                              if (data['preferredLanguages'] != null && (data['preferredLanguages'] as List).isNotEmpty)
+                                Container(
+                                  constraints: const BoxConstraints(maxWidth: 120),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      const Text('LANGUAGE', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                                      Text(
+                                        (data['preferredLanguages'] as List).join(', '),
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF2C3E50)),
+                                        textAlign: TextAlign.right,
+                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: 2,
+                                      ),
+                                    ],
                                   ),
-                                  Icon(
-                                    Icons.chevron_right,
-                                    color: Colors.grey.shade400,
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+
+                    // Facebook Profile
+                    FutureBuilder<DocumentSnapshot>(
+                      future: db.collection('users').doc(data['clientId']).get(),
+                      builder: (context, userSnap) {
+                        if (!userSnap.hasData || !userSnap.data!.exists) {
+                          return const SizedBox.shrink();
+                        }
+                        final userData = userSnap.data!.data() as Map<String, dynamic>;
+                        final fbUrl = (userData['facebookUrl'] ?? '').toString();
+                        if (fbUrl.isEmpty) return const SizedBox.shrink();
+
+                        return Column(
+                          children: [
+                            const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Divider()),
+                            InkWell(
+                              onTap: () async {
+                                final cleanUrl = fbUrl.trim();
+                                final Uri url = Uri.parse(cleanUrl.startsWith('http') ? cleanUrl : 'https://$cleanUrl');
+                                if (await canLaunchUrl(url)) {
+                                  await launchUrl(url, mode: LaunchMode.externalApplication);
+                                }
+                              },
+                              child: Row(
+                                children: [
+                                  Icon(Icons.facebook, color: Colors.grey.shade600),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text('HOST\'S FACEBOOK PROFILE', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          fbUrl,
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF2C3E50)),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                          );
-                        },
-                      ),
-                    ],
-                    if (data['isPrivate'] == true &&
-                        data['invitedContractorId'] != null) ...[
-                      const SizedBox(height: 16),
-                      if (uid == data['clientId'])
-                        InkWell(
-                          onTap: () async {
-                            final userDoc =
-                                await FirebaseFirestore.instanceFor(
-                                      app: Firebase.app(),
-                                      databaseId: '(default)',
-                                    )
-                                    .collection('users')
-                                    .doc(data['invitedContractorId'])
-                                    .get();
-                            if (userDoc.exists && context.mounted) {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => HelperDetailScreen(
-                                    helperId: userDoc.id,
-                                    helperData:
-                                        userDoc.data() as Map<String, dynamic>,
-                                  ),
-                                ),
-                              );
-                            }
-                          },
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.amber.shade50,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.amber.shade200),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.person,
-                                  color: Colors.amber.shade700,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    "Private Job for ${data['invitedContractorName'] ?? 'Contractor'}",
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.amber.shade900,
-                                    ),
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.arrow_forward_ios,
-                                  size: 14,
-                                  color: Colors.amber.shade700,
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      else if (uid == data['invitedContractorId'])
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.amber.shade50,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.amber.shade200),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.star, color: Colors.amber.shade700),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  "✨ You have been exclusively invited to this Job!",
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.amber.shade900,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                    if (subcategories.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: subcategories
-                            .map(
-                              (sub) => Chip(
-                                label: Text(
-                                  sub,
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                backgroundColor: Colors.grey.shade100,
-                                side: BorderSide(color: Colors.grey.shade300),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-                    Builder(
-                      builder: (context) {
-                        String locationText = "${data['city'] ?? ''}, ${data['state'] ?? ''} ${data['zip'] ?? ''}";
-                        final jobLat = (data['latitude'] as num?)?.toDouble();
-                        final jobLng = (data['longitude'] as num?)?.toDouble();
-                        if (authProvider.latitude != null && authProvider.longitude != null && jobLat != null && jobLng != null) {
-                          final double distanceInMeters = Geolocator.distanceBetween(
-                            authProvider.latitude!,
-                            authProvider.longitude!,
-                            jobLat,
-                            jobLng,
-                          );
-                          final double distanceInMiles = distanceInMeters / 1609.34;
-                          locationText += ' (${distanceInMiles.toStringAsFixed(1)} miles away)';
-                        }
-                        return _buildDetailRow(
-                          Icons.location_on,
-                          'Location',
-                          locationText,
+                          ],
                         );
-                      }
+                      },
                     ),
-                    const SizedBox(height: 16),
-                    _buildDetailRow(
-                      Icons.access_time,
-                      'Timing',
-                      data['timingWindow'] ?? 'Flexible',
-                    ),
-                    const SizedBox(height: 16),
-                    _buildDetailRow(
-                      Icons.attach_money,
-                      'Budget',
-                      data['budgetType'] == 'Quote Needed'
-                          ? 'Quote Needed'
-                          : "${data['budgetAmount'] ?? 0} (${data['budgetType'] ?? ''})",
-                    ),
-                    if (data['preferredLanguages'] != null && (data['preferredLanguages'] as List).isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      _buildDetailRow(
-                        Icons.language,
-                        'Language Preference',
-                        (data['preferredLanguages'] as List).join(', '),
-                      ),
-                    ],
-                    if (data['preferredGender'] != null && data['preferredGender'] != 'Either') ...[
-                      const SizedBox(height: 16),
-                      _buildDetailRow(
-                        data['preferredGender'] == 'Male' ? Icons.male : (data['preferredGender'] == 'Female' ? Icons.female : Icons.people),
-                        'Gender Preference',
-                        data['preferredGender'],
-                      ),
-                    ],
-                    const SizedBox(height: 32),
-                    if (data['status'] == 'active' &&
-                        (uid == data['clientId'] ||
-                            uid == data['assignedContractorId'])) ...[
-                      const Text(
-                        'Contact Information',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      FutureBuilder<DocumentSnapshot>(
-                        future: db
-                            .collection('users')
-                            .doc(
-                              (uid == data['clientId']
-                                      ? data['assignedContractorId']
-                                      : data['clientId']) ??
-                                  'unknown',
-                            )
-                            .get(),
-                        builder: (context, userSnap) {
-                          if (userSnap.connectionState ==
-                              ConnectionState.waiting) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 8.0),
-                              child: LinearProgressIndicator(),
-                            );
-                          }
-                          if (!userSnap.hasData || !userSnap.data!.exists) {
-                            return const Text(
-                              'Could not load user contact info.',
-                            );
-                          }
-                          final userData =
-                              userSnap.data!.data() as Map<String, dynamic>;
-                          final fbUrl = (userData['facebookUrl'] ?? '').toString();
-                          final isFbVerified = userData['isFacebookVerified'] == true;
-                          final name = userData['name'] ?? 'User';
-                          final isClient = uid != data['clientId'];
 
-                          if (!isFbVerified && fbUrl.isEmpty) {
-                            return _buildDetailRow(
-                              Icons.facebook,
-                              '$name\'s Facebook Profile',
-                              isClient ? 'Client has not verified their Facebook profile.' : 'Contractor has not verified their Facebook profile.',
-                              valueColor: Colors.redAccent,
-                            );
-                          }
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Divider()),
 
-                          return InkWell(
-                            onTap: () async {
-                              if (fbUrl.isNotEmpty) {
-                                final cleanUrl = fbUrl.trim();
-                                final Uri url = Uri.parse(
-                                  cleanUrl.startsWith('http')
-                                      ? cleanUrl
-                                      : 'https://$cleanUrl',
-                                );
-                                if (await canLaunchUrl(url)) {
-                                  await launchUrl(
-                                    url,
-                                    mode: LaunchMode.externalApplication,
-                                  );
-                                }
-                              }
-                            },
-                            child: _buildDetailRow(
-                              Icons.facebook,
-                              '$name\'s Facebook Profile',
-                              fbUrl.isNotEmpty ? fbUrl : 'Verified via Facebook',
-                              valueColor: Colors.blueAccent,
+                    // Description
+                    Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF4F6F0),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Description',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF2C3E50)
                             ),
-                          );
-                        },
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            data['description'] ?? 'No description provided.',
+                            style: TextStyle(fontSize: 16, height: 1.5, color: Colors.grey.shade600),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 32),
-                    ],
-                    const Text(
-                      'Description',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      data['description'] ?? 'No description provided.',
-                      style: const TextStyle(fontSize: 15, height: 1.5),
                     ),
                   ]),
                 ),
@@ -648,7 +587,7 @@ class JobDetailScreen extends StatelessWidget {
                               ),
                             ),
                             child: const Text(
-                              'Cancel Agreement',
+                              'Cancel Job',
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
@@ -670,9 +609,9 @@ class JobDetailScreen extends StatelessWidget {
                   ),
                 ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 

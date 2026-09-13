@@ -8,6 +8,7 @@ import 'package:app/screens/jobs/job_detail_screen.dart';
 import 'package:app/services/job_draft_service.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:app/services/tour_keys.dart';
+import 'package:app/services/tour_service.dart';
 import 'package:app/l10n/app_localizations.dart';
 
 class ClientProjectsTab extends StatefulWidget {
@@ -144,7 +145,10 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
               
               bool isMock = false;
               if (docs.isEmpty && (_selectedSegment != 0 || _localDraft == null)) {
-                isMock = true;
+                final userId = Provider.of<AuthProvider>(context, listen: false).user?.uid;
+                if (userId != null && !TourService.hasSeenHostProjectsTourSync(userId)) {
+                  isMock = true;
+                }
               }
               
               int itemCount = isMock ? 1 : docs.length;
@@ -205,6 +209,7 @@ class _ClientProjectsTabState extends State<ClientProjectsTab> {
                                   child: Text(
                                     data['title'] ?? 'Untitled Job',
                                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                    maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),

@@ -22,6 +22,18 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
   final List<String> _selectedLanguages = [];
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      if (authProvider.facebookUrl != null && authProvider.facebookUrl!.isNotEmpty) {
+        _facebookController.text = authProvider.facebookUrl!;
+      }
+    });
+  }
+
+
+  @override
   void dispose() {
     _bioController.dispose();
     _otherLanguageController.dispose();
@@ -201,23 +213,25 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
                   ),
                 ),
               ),
-            const SizedBox(height: 32),
-            const Text(
-              'Social Profile',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'We require a Facebook profile link for verification and trust.',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _facebookController,
-              decoration: const InputDecoration(
-                hintText: 'https://facebook.com/...',
+            if (Provider.of<AuthProvider>(context).facebookUrl == null || Provider.of<AuthProvider>(context).facebookUrl!.isEmpty) ...[
+              const SizedBox(height: 32),
+              const Text(
+                'Social Profile',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-            ),
+              const SizedBox(height: 8),
+              const Text(
+                'We require a Facebook profile link for verification and trust.',
+                style: TextStyle(fontSize: 14, color: Colors.grey),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _facebookController,
+                decoration: const InputDecoration(
+                  hintText: 'https://facebook.com/...',
+                ),
+              ),
+            ],
             const SizedBox(height: 48),
             ElevatedButton(onPressed: _submit, child: const Text('Continue')),
           ],

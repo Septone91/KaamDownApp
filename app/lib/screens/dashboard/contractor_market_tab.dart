@@ -9,6 +9,7 @@ import 'package:app/screens/dashboard/notifications_screen.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:app/services/tour_keys.dart';
+import 'package:app/services/tour_service.dart';
 import 'package:app/l10n/app_localizations.dart';
 
 class ContractorMarketTab extends StatefulWidget {
@@ -20,6 +21,7 @@ class ContractorMarketTab extends StatefulWidget {
 
 class _ContractorMarketTabState extends State<ContractorMarketTab> {
   Future<List<QueryDocumentSnapshot>>? _jobsFuture;
+  Future<QuerySnapshot>? _activeJobsFuture;
   double _maxDistance = 100.0; // Default Any distance
 
   @override
@@ -35,6 +37,12 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
     if (!mounted) return;
     setState(() {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      _activeJobsFuture = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: '(default)')
+          .collection('jobs')
+          .where('assignedContractorId', isEqualTo: authProvider.user?.uid ?? '')
+          .where('status', isEqualTo: 'active')
+          .get();
+
       final categoryProvider = Provider.of<CategoryProvider>(
         context,
         listen: false,
@@ -73,7 +81,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
           .where('isPrivate', isEqualTo: true)
           .where('invitedContractorId', isEqualTo: authProvider.user?.uid);
 
-      _jobsFuture = Future.wait([publicQuery.get(), privateQuery.get()]).then((
+      _jobsFuture = Future.wait([publicQuery.limit(30).get(), privateQuery.limit(30).get()]).then((
         results,
       ) {
         final publicDocs = results[0].docs;
@@ -430,16 +438,22 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
               onPressed: () {
                 Navigator.pop(ctx);
                 if (type == 'rate') {
-                  final value = rateController.text.trim();
-                  if (value.isNotEmpty) {
+                  final rawVal = rateController.text.trim();
+                  if (rawVal.isNotEmpty) {
+                    final d = double.tryParse(rawVal);
+                    final value = d != null ? (d % 1 == 0 ? d.toInt().toString() : d.toStringAsFixed(2)) : rawVal;
                     authProvider.toggleAvailability(true, payType: 'rate', payRate: '\$$value/hr');
                   } else {
                     authProvider.toggleAvailability(true);
                   }
                 } else {
-                  final minVal = minController.text.trim();
-                  final maxVal = maxController.text.trim();
-                  if (minVal.isNotEmpty && maxVal.isNotEmpty) {
+                  final rawMin = minController.text.trim();
+                  final rawMax = maxController.text.trim();
+                  if (rawMin.isNotEmpty && rawMax.isNotEmpty) {
+                    final dMin = double.tryParse(rawMin);
+                    final dMax = double.tryParse(rawMax);
+                    final minVal = dMin != null ? (dMin % 1 == 0 ? dMin.toInt().toString() : dMin.toStringAsFixed(2)) : rawMin;
+                    final maxVal = dMax != null ? (dMax % 1 == 0 ? dMax.toInt().toString() : dMax.toStringAsFixed(2)) : rawMax;
                     authProvider.toggleAvailability(true, payType: 'range', payRange: '\$$minVal - \$$maxVal/hr');
                   } else {
                     authProvider.toggleAvailability(true);
@@ -451,6 +465,49 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildActiveJobBanner(BuildContext context, String docId, Map<String, dynamic> data) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: docId)));
+      },
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.green.shade800,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Active Project', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(
+                    data['title'] ?? 'Untitled Job',
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.green.shade600,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Text('View', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -530,6 +587,18 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
               ],
             ),
           ),
+          FutureBuilder<QuerySnapshot>(
+            future: _activeJobsFuture,
+            builder: (context, snapshot) {
+              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) return const SizedBox.shrink();
+              return Column(
+                children: snapshot.data!.docs.map((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  return _buildActiveJobBanner(context, doc.id, data);
+                }).toList(),
+              );
+            },
+          ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async {
@@ -546,10 +615,12 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                   }
 
                   final docs = snapshot.data ?? [];
-                  if (docs.isEmpty) {
                   bool isMock = false;
                   if (docs.isEmpty) {
-                    isMock = true;
+                    final userId = Provider.of<AuthProvider>(context, listen: false).user?.uid;
+                    if (userId != null && !TourService.hasSeenHelperMarketTourSync(userId)) {
+                      isMock = true;
+                    }
                   }
 
                   return ListView.builder(
@@ -650,6 +721,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                                           fontSize: 16,
                                           fontWeight: FontWeight.bold,
                                         ),
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -691,7 +763,7 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        "${data['city'] ?? ''}, ${data['state'] ?? ''} - Budget: ${data['budgetAmount'] != null ? '\$' + data['budgetAmount'].toString() : data['budgetType'] ?? 'Quote'}",
+                                        "${data['city'] ?? ''}, ${data['state'] ?? ''} - Budget: ${data['budgetAmount'] != null ? '\$' + (data['budgetAmount'] % 1 == 0 ? data['budgetAmount'].toInt().toString() : data['budgetAmount'].toStringAsFixed(2)) : data['budgetType'] ?? 'Quote'}",
                                         style: TextStyle(
                                           color: Colors.grey.shade600,
                                           fontSize: 13,

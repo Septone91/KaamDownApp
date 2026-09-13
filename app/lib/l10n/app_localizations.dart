@@ -349,13 +349,13 @@ abstract class AppLocalizations {
   /// No description provided for @hostTour10Title.
   ///
   /// In en, this message translates to:
-  /// **'Complete Job'**
+  /// **'Job Complete'**
   String get hostTour10Title;
 
   /// No description provided for @hostTour10Body.
   ///
   /// In en, this message translates to:
-  /// **'Once the job is done, you can tap on it and Complete it.'**
+  /// **'Once the job is done, you can tap on it and select \"Job Complete\".'**
   String get hostTour10Body;
 }
 

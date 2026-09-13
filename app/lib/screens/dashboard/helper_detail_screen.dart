@@ -17,17 +17,18 @@ class HelperDetailScreen extends StatelessWidget {
 
   Widget _buildMiniTag(BuildContext context, String text) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: Theme.of(context).primaryColor.withOpacity(0.1),
+        color: Colors.white,
+        border: Border.all(color: Colors.grey.shade300),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 13,
-          color: Theme.of(context).primaryColor,
-          fontWeight: FontWeight.bold,
+          fontSize: 14,
+          color: Colors.grey.shade700,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
@@ -48,115 +49,183 @@ class HelperDetailScreen extends StatelessWidget {
     final reviewCount = (helperData['reviewCount'] as num?)?.toInt() ?? 0;
 
     return Scaffold(
+      backgroundColor: const Color(0xFFFAFAFA),
       appBar: AppBar(
-        title: const Text('Helper Profile'),
+        title: const Text('Helper Profile', style: TextStyle(fontWeight: FontWeight.bold)),
+        centerTitle: true,
+        elevation: 0,
+        backgroundColor: const Color(0xFFFAFAFA),
+        foregroundColor: Colors.black87,
       ),
+      bottomNavigationBar: Provider.of<AuthProvider>(context).user?.uid != helperId
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => CreateJobPostScreen(
+                          privateContractorId: helperId,
+                          privateContractorName: name,
+                        ),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF889B77),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(56),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: const Text('Hire Helper', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            )
+          : null,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+        padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 36,
-                  backgroundColor: Colors.grey.shade200,
-                  child: Icon(Icons.person, size: 40, color: Colors.grey.shade500),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(Icons.location_on, size: 16, color: Colors.grey.shade600),
-                          const SizedBox(width: 4),
-                          Text(
-                            location,
-                            style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          InkWell(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => UserReviewsScreen(
-                                    userId: helperId,
-                                    userName: name,
-                                    isForHost: false,
-                                  ),
-                                ),
-                              );
-                            },
-                            child: Row(
-                              children: [
-                                const Icon(Icons.star, size: 16, color: Colors.amber),
-                                const SizedBox(width: 4),
-                                Text(
-                                  reviewCount > 0 
-                                      ? '${averageRating.toStringAsFixed(1)} ($reviewCount)' 
-                                      : 'New',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.grey.shade700,
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Icon(Icons.attach_money, size: 16, color: Colors.green.shade600),
-                          const SizedBox(width: 4),
-                          Text(
-                            rate,
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.green.shade700),
-                          ),
-                        ],
-                      ),
-                    ],
+            // Profile Card
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.02),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
                   ),
-                ),
-              ],
+                ],
+              ),
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  CircleAvatar(
+                    radius: 36,
+                    backgroundColor: const Color(0xFFF0F4EC),
+                    child: Icon(Icons.person, size: 40, color: const Color(0xFF98A3B6)),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Icon(Icons.location_on_outlined, size: 16, color: Colors.grey.shade600),
+                            const SizedBox(width: 4),
+                            Text(
+                              location,
+                              style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            InkWell(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => UserReviewsScreen(
+                                      userId: helperId,
+                                      userName: name,
+                                      isForHost: false,
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.star_outline, size: 16, color: Colors.amber),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    reviewCount > 0 
+                                        ? '${averageRating.toStringAsFixed(1)} ($reviewCount)' 
+                                        : 'New',
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF2C3E50),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Icon(Icons.attach_money, size: 16, color: const Color(0xFF6F8B60)),
+                            const SizedBox(width: 2),
+                            Text(
+                              rate,
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 32),
-            const Text('Bio', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Text(
-              bio,
-              style: const TextStyle(fontSize: 15, height: 1.5),
+            const SizedBox(height: 16),
+
+            // Bio Section
+            Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFF4F6F0),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Bio', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF2C3E50))),
+                  const SizedBox(height: 12),
+                  Text(
+                    bio,
+                    style: TextStyle(fontSize: 15, height: 1.5, color: Colors.grey.shade700),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 32),
-            const Text('Skills', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
+            const SizedBox(height: 24),
+
+            // Skills Section
+            const Text('Skills', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF2C3E50))),
+            const SizedBox(height: 16),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 12,
+              runSpacing: 12,
               children: skills.map((s) => _buildMiniTag(context, s)).toList(),
             ),
+            
+            // Portfolio Section
             if (portfolioUrls.isNotEmpty) ...[
               const SizedBox(height: 32),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Portfolio', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const Text('Portfolio', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF2C3E50))),
                   const Spacer(),
                   Text('${portfolioUrls.length}/6', style: const TextStyle(color: Colors.grey)),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -178,26 +247,8 @@ class HelperDetailScreen extends StatelessWidget {
                   );
                 },
               ),
-              ],
-            const SizedBox(height: 48),
-            if (Provider.of<AuthProvider>(context).user?.uid != helperId)
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => CreateJobPostScreen(
-                        privateContractorId: helperId,
-                        privateContractorName: name,
-                      ),
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                ),
-                child: const Text('Hire Helper', style: TextStyle(fontSize: 16)),
-              ),
+            ],
+            const SizedBox(height: 24),
           ],
         ),
       ),

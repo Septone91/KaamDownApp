@@ -333,6 +333,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       .doc(authProvider.user?.uid)
                       .collection('notifications')
                       .where('read', isEqualTo: false)
+                      .limit(1)
                       .snapshots(),
                   builder: (context, snapshot) {
                     int unreadCount = snapshot.hasData ? snapshot.data!.docs.length : 0;

@@ -152,9 +152,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'If you are looking to provide a service, you can tap on it to create your Helper Profile.';
 
   @override
-  String get hostTour10Title => 'Complete Job';
+  String get hostTour10Title => 'Job Complete';
 
   @override
   String get hostTour10Body =>
-      'Once the job is done, you can tap on it and Complete it.';
+      'Once the job is done, you can tap on it and select \"Job Complete\".';
 }

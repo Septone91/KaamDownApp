@@ -4,11 +4,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import 'package:app/screens/dashboard/helper_detail_screen.dart';
 import 'package:app/screens/dashboard/notifications_screen.dart';
+import 'package:app/screens/jobs/job_detail_screen.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/providers/category_provider.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:app/services/tour_keys.dart';
+import 'package:app/services/tour_service.dart';
 import 'package:app/l10n/app_localizations.dart';
 
 class ClientMarketTab extends StatefulWidget {
@@ -20,6 +22,7 @@ class ClientMarketTab extends StatefulWidget {
 
 class _ClientMarketTabState extends State<ClientMarketTab> {
   Future<QuerySnapshot>? _helpersFuture;
+  Future<QuerySnapshot>? _activeJobsFuture;
   final List<String> _selectedSkills = [];
   final List<String> _selectedGenders = [];
   final List<String> _selectedLanguages = [];
@@ -39,7 +42,14 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
   }
 
   Future<void> _fetchHelpers() async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
     setState(() {
+      _activeJobsFuture = FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: '(default)')
+          .collection('jobs')
+          .where('clientId', isEqualTo: authProvider.user?.uid ?? '')
+          .where('status', isEqualTo: 'active')
+          .get();
+
       Query query = FirebaseFirestore.instanceFor(
         app: Firebase.app(),
         databaseId: '(default)',
@@ -81,7 +91,7 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
         query = query.where('skills', arrayContainsAny: limitedFilters);
       }
 
-      _helpersFuture = query.get();
+      _helpersFuture = query.limit(30).get();
     });
   }
 
@@ -252,6 +262,49 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
     );
   }
 
+  Widget _buildActiveJobBanner(BuildContext context, String docId, Map<String, dynamic> data) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: docId)));
+      },
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.green.shade800,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Active Project', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(
+                    data['title'] ?? 'Untitled Job',
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.green.shade600,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Text('View', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
@@ -329,6 +382,18 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
             ],
           ),
         ),
+        FutureBuilder<QuerySnapshot>(
+          future: _activeJobsFuture,
+          builder: (context, snapshot) {
+            if (!snapshot.hasData || snapshot.data!.docs.isEmpty) return const SizedBox.shrink();
+            return Column(
+              children: snapshot.data!.docs.map((doc) {
+                final data = doc.data() as Map<String, dynamic>;
+                return _buildActiveJobBanner(context, doc.id, data);
+              }).toList(),
+            );
+          },
+        ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _fetchHelpers,
@@ -396,7 +461,10 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
 
                 bool isMock = false;
                 if (filteredDocs.isEmpty) {
-                  isMock = true;
+                  final userId = Provider.of<AuthProvider>(context, listen: false).user?.uid;
+                  if (userId != null && !TourService.hasSeenHostMarketTourSync(userId)) {
+                    isMock = true;
+                  }
                 }
 
                 return ListView.builder(
@@ -561,8 +629,8 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                                 ),
                                 child: Text(
                                   data['payType'] == 'rate' 
-                                      ? 'Pay Rate: ${data["payRate"]}' 
-                                      : 'Pay Range: ${data["payRange"]}',
+                                      ? 'Pay Rate: ${data["payRate"]?.replaceAll(RegExp(r'\.0(?!\d)'), '')}' 
+                                      : 'Pay Range: ${data["payRange"]?.replaceAll(RegExp(r'\.0(?!\d)'), '')}',
                                   style: TextStyle(
                                     color: Colors.green.shade800,
                                     fontWeight: FontWeight.bold,
