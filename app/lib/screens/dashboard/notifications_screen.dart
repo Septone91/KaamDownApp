@@ -90,7 +90,19 @@ class NotificationsScreen extends StatelessWidget {
                   );
                 }
 
-                final docs = snapshot.data!.docs;
+                final docs = snapshot.data!.docs.where((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  return data['dismissed'] != true;
+                }).toList();
+
+                if (docs.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'No notifications yet.',
+                      style: TextStyle(color: Colors.grey, fontSize: 16),
+                    ),
+                  );
+                }
 
                 return ListView.builder(
                   itemCount: docs.length,
@@ -152,8 +164,20 @@ class NotificationsScreen extends StatelessWidget {
                         );
                       }
 
-                      return ListTile(
-                        tileColor: isRead ? null : Colors.blue.shade50,
+                      return Dismissible(
+                        key: Key(doc.id),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          color: Colors.red,
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: const Icon(Icons.delete, color: Colors.white),
+                        ),
+                        onDismissed: (direction) async {
+                          await doc.reference.update({'dismissed': true});
+                        },
+                        child: ListTile(
+                          tileColor: isRead ? null : Colors.blue.shade50,
                         leading: Icon(
                           isRead ? Icons.notifications_none : Icons.notifications_active,
                           color: isRead ? Colors.grey : Colors.blue,
@@ -233,7 +257,8 @@ class NotificationsScreen extends StatelessWidget {
                           );
                         }
                       },
-                    );
+                    ),
+                  );
                   },
                 );
               },

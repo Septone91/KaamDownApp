@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/auth_screen.dart';
+import 'package:app/l10n/app_localizations.dart';
 
 class RoleSelectionScreen extends StatelessWidget {
   const RoleSelectionScreen({super.key});
@@ -17,9 +18,9 @@ class RoleSelectionScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 40),
-              const Text(
-                'Let\'s get you started!',
-                style: TextStyle(
+              Text(
+                AppLocalizations.of(context)?.letsGetStarted ?? 'Let\'s get you started!',
+                style: const TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.w800,
                   color: Colors.black87,
@@ -28,9 +29,9 @@ class RoleSelectionScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Select your role to continue.',
-                style: TextStyle(fontSize: 16, color: Colors.grey),
+              Text(
+                AppLocalizations.of(context)?.selectRoleToContinue ?? 'Select your role to continue.',
+                style: const TextStyle(fontSize: 16, color: Colors.grey),
                 textAlign: TextAlign.center,
               ),
               const Spacer(),
@@ -38,8 +39,8 @@ class RoleSelectionScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _RoleCard(
-                      title: 'Host',
-                      subtitle: 'Find help for tasks',
+                      title: AppLocalizations.of(context)?.host ?? 'Host',
+                      subtitle: AppLocalizations.of(context)?.findHelpForTasks ?? 'Find help for tasks',
                       imagePath: 'assets/images/host_female.png',
                       onTap: () {
                         Navigator.push(
@@ -54,8 +55,8 @@ class RoleSelectionScreen extends StatelessWidget {
                   const SizedBox(width: 16),
                   Expanded(
                     child: _RoleCard(
-                      title: 'Helper',
-                      subtitle: 'Offer your services',
+                      title: AppLocalizations.of(context)?.helper ?? 'Helper',
+                      subtitle: AppLocalizations.of(context)?.offerYourServices ?? 'Offer your services',
                       imagePath: 'assets/images/helper_male.png',
                       onTap: () {
                         Navigator.push(
@@ -79,7 +80,7 @@ class RoleSelectionScreen extends StatelessWidget {
                   }
                 },
                 icon: const Icon(Icons.arrow_back),
-                label: const Text('Back'),
+                label: Text(AppLocalizations.of(context)?.back ?? 'Back'),
                 style: TextButton.styleFrom(
                   foregroundColor: Colors.grey.shade600,
                 ),

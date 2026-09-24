@@ -2,12 +2,18 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:app/screens/auth_screen.dart';
 import 'package:app/screens/role_selection_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:app/providers/language_provider.dart';
+import 'package:app/l10n/app_localizations.dart';
 
 class LandingScreen extends StatelessWidget {
   const LandingScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final languageProvider = Provider.of<LanguageProvider>(context);
+    final currentLang = languageProvider.currentLocale.languageCode;
+
     return Scaffold(
       body: Stack(
         children: [
@@ -21,11 +27,11 @@ class LandingScreen extends StatelessWidget {
                   const SizedBox(height: 40),
                   RichText(
                     textAlign: TextAlign.center,
-                    text: const TextSpan(
+                    text: TextSpan(
                       children: [
                         TextSpan(
-                          text: 'Need to\n',
-                          style: TextStyle(
+                          text: AppLocalizations.of(context)?.needTo ?? 'Need to\n',
+                          style: const TextStyle(
                             fontSize: 36,
                             fontWeight: FontWeight.w600,
                             color: Color(0xFF4A6552),
@@ -33,8 +39,8 @@ class LandingScreen extends StatelessWidget {
                           ),
                         ),
                         TextSpan(
-                          text: 'Kaam Down?',
-                          style: TextStyle(
+                          text: AppLocalizations.of(context)?.kaamDown ?? 'Kaam Down?',
+                          style: const TextStyle(
                             fontSize: 36,
                             fontWeight: FontWeight.w800,
                             color: Color(0xFF2C4331),
@@ -45,9 +51,9 @@ class LandingScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Choose how you want to proceed.',
-                    style: TextStyle(fontSize: 16, color: Color(0xFF6B7280)),
+                  Text(
+                    AppLocalizations.of(context)?.chooseProceed ?? 'Choose how you want to proceed.',
+                    style: const TextStyle(fontSize: 16, color: Color(0xFF6B7280)),
                     textAlign: TextAlign.center,
                   ),
                   const Spacer(),
@@ -55,8 +61,8 @@ class LandingScreen extends StatelessWidget {
                     children: [
                       Expanded(
                         child: _ActionCard(
-                          title: 'Sign-Up',
-                          subtitle: 'Create a new\naccount',
+                          title: AppLocalizations.of(context)?.signUpTitle ?? 'Sign-Up',
+                          subtitle: AppLocalizations.of(context)?.signUpSubtitle ?? 'Create a new\naccount',
                           icon: Icons.person_add,
                           onTap: () {
                             Navigator.push(
@@ -71,8 +77,8 @@ class LandingScreen extends StatelessWidget {
                       const SizedBox(width: 16),
                       Expanded(
                         child: _ActionCard(
-                          title: 'Login',
-                          subtitle: 'Access your\nexisting account',
+                          title: AppLocalizations.of(context)?.loginTitle ?? 'Login',
+                          subtitle: AppLocalizations.of(context)?.loginSubtitle ?? 'Access your\nexisting account',
                           icon: Icons.login,
                           onTap: () {
                             Navigator.push(
@@ -85,6 +91,42 @@ class LandingScreen extends StatelessWidget {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 32),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.8),
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: currentLang,
+                          icon: const Icon(Icons.language, color: Colors.blue),
+                          dropdownColor: Colors.white,
+                          style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+                          items: const [
+                            DropdownMenuItem(value: 'en', child: Text('English')),
+                            DropdownMenuItem(value: 'hi', child: Text('हिन्दी')),
+                            DropdownMenuItem(value: 'bn', child: Text('বাংলা')),
+                            DropdownMenuItem(value: 'ur', child: Text('اردو')),
+                          ],
+                          onChanged: (String? newValue) {
+                            if (newValue != null) {
+                              languageProvider.changeLanguage(newValue);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
                   ),
                   const Spacer(),
                 ],
@@ -171,7 +213,7 @@ class _ActionCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 250,
+        height: 290,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           boxShadow: [

@@ -11,6 +11,7 @@ import 'package:app/screens/jobs/job_review_screen.dart';
 import 'package:app/screens/dashboard/user_reviews_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:app/screens/dashboard_screen.dart';
 
 class JobDetailScreen extends StatelessWidget {
   final String jobId;
@@ -40,7 +41,7 @@ class JobDetailScreen extends StatelessWidget {
         }
 
         final data = snapshot.data!.data() as Map<String, dynamic>;
-        final List<String> photoUrls = data['photoUrls'] != null ? List<String>.from(data['photoUrls']) : [];
+        final List<String> photoUrls = data['photoUrls'] != null ? List<String>.from(data['photoUrls']).where((url) => url.trim().isNotEmpty).toList() : [];
         final List<String> subcategories = data['subcategories'] != null ? List<String>.from(data['subcategories']) : [];
 
         bool showActions = uid == data['clientId'] &&
@@ -103,6 +104,15 @@ class JobDetailScreen extends StatelessWidget {
                   ]
                 : null,
           ),
+          bottomNavigationBar: (data['status'] == 'active' &&
+                  (uid == data['clientId'] || uid == data['assignedContractorId']))
+              ? SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+                    child: _buildReviewAction(context, data, uid, jobId),
+                  ),
+                )
+              : null,
           body: CustomScrollView(
             slivers: [
               if (photoUrls.isNotEmpty)
@@ -112,13 +122,21 @@ class JobDetailScreen extends StatelessWidget {
                     child: PageView.builder(
                       itemCount: photoUrls.length,
                       itemBuilder: (context, index) {
+                        final url = photoUrls[index];
+                        final isNetwork = url.startsWith('http');
                         return Container(
-                          decoration: BoxDecoration(
-                            image: DecorationImage(
-                              image: FileImage(File(photoUrls[index])),
-                              fit: BoxFit.cover,
-                            ),
-                          ),
+                          color: Colors.grey.shade200,
+                          child: isNetwork
+                              ? Image.network(
+                                  url,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_not_supported, color: Colors.grey, size: 50)),
+                                )
+                              : Image.file(
+                                  File(url),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_not_supported, color: Colors.grey, size: 50)),
+                                ),
                         );
                       },
                     ),
@@ -348,8 +366,8 @@ class JobDetailScreen extends StatelessWidget {
                         }
                         final clientData = userSnap.data!.data() as Map<String, dynamic>;
                         final clientName = clientData['displayName'] ?? 'Client';
-                        final clientRating = (clientData['rating'] ?? 0.0) as double;
-                        final clientReviewCount = clientData['reviewCount'] ?? 0;
+                        final clientRating = (clientData['clientRating'] as num?)?.toDouble() ?? (clientData['averageRating'] as num?)?.toDouble() ?? (clientData['rating'] as num?)?.toDouble() ?? 0.0;
+                        final clientReviewCount = (clientData['clientReviewCount'] as num?)?.toInt() ?? (clientData['reviewCount'] as num?)?.toInt() ?? 0;
                         
                         return InkWell(
                           onTap: () {
@@ -424,48 +442,89 @@ class JobDetailScreen extends StatelessWidget {
                     ),
 
                     // Facebook Profile
-                    FutureBuilder<DocumentSnapshot>(
-                      future: db.collection('users').doc(data['clientId']).get(),
-                      builder: (context, userSnap) {
-                        if (!userSnap.hasData || !userSnap.data!.exists) {
+                    Builder(
+                      builder: (context) {
+                        if (data['status'] != 'active' && data['status'] != 'completed') {
                           return const SizedBox.shrink();
                         }
-                        final userData = userSnap.data!.data() as Map<String, dynamic>;
-                        final fbUrl = (userData['facebookUrl'] ?? '').toString();
-                        if (fbUrl.isEmpty) return const SizedBox.shrink();
+                        String? targetUserId;
+                        if (uid == data['clientId']) {
+                          targetUserId = data['contractorId'] ?? data['assignedContractorId'];
+                        } else if (uid == data['contractorId'] || uid == data['assignedContractorId']) {
+                          targetUserId = data['clientId'];
+                        }
+                        
+                        if (targetUserId == null || targetUserId.isEmpty) return const SizedBox.shrink();
+                        
+                        return FutureBuilder<DocumentSnapshot>(
+                          future: db.collection('users').doc(targetUserId).get(),
+                          builder: (context, userSnap) {
+                            if (!userSnap.hasData || !userSnap.data!.exists) {
+                              return const SizedBox.shrink();
+                            }
+                            final userData = userSnap.data!.data() as Map<String, dynamic>;
+                            final fbUrl = (userData['facebookUrl'] ?? '').toString();
+                            if (fbUrl.isEmpty) return const SizedBox.shrink();
+                            
+                            final String profileLabel = uid == data['clientId'] ? 'HELPER\'S FACEBOOK PROFILE' : 'HOST\'S FACEBOOK PROFILE';
 
-                        return Column(
-                          children: [
-                            const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Divider()),
-                            InkWell(
-                              onTap: () async {
-                                final cleanUrl = fbUrl.trim();
-                                final Uri url = Uri.parse(cleanUrl.startsWith('http') ? cleanUrl : 'https://$cleanUrl');
-                                if (await canLaunchUrl(url)) {
-                                  await launchUrl(url, mode: LaunchMode.externalApplication);
-                                }
-                              },
-                              child: Row(
-                                children: [
-                                  Icon(Icons.facebook, color: Colors.grey.shade600),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        const Text('HOST\'S FACEBOOK PROFILE', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          fbUrl,
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF2C3E50)),
-                                        ),
-                                      ],
-                                    ),
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Divider()),
+                                Container(
+                                  width: double.infinity,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF4F6F0),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
-                                ],
-                              ),
-                            ),
-                          ],
+                                  padding: const EdgeInsets.all(20),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Contact',
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF2C3E50)
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      InkWell(
+                                        onTap: () async {
+                                          final cleanUrl = fbUrl.trim();
+                                          final Uri url = Uri.parse(cleanUrl.startsWith('http') ? cleanUrl : 'https://$cleanUrl');
+                                          if (await canLaunchUrl(url)) {
+                                            await launchUrl(url, mode: LaunchMode.externalApplication);
+                                          }
+                                        },
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.facebook, color: Colors.grey.shade600),
+                                            const SizedBox(width: 16),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(profileLabel, style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    fbUrl,
+                                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF2C3E50)),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         );
                       },
                     ),
@@ -516,7 +575,12 @@ class JobDetailScreen extends StatelessWidget {
                               'status': 'active',
                               'assignedContractorId': uid,
                             });
-                            if (context.mounted) Navigator.pop(context);
+                            if (context.mounted) {
+                              Navigator.of(context).pushAndRemoveUntil(
+                                MaterialPageRoute(builder: (_) => const DashboardScreen()),
+                                (route) => false,
+                              );
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.green,
@@ -567,10 +631,8 @@ class JobDetailScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(24.0),
                     child: Column(
                       children: [
-                        _buildReviewAction(context, data, uid, jobId),
                         if (data['clientReviewStatus'] != 'completed' &&
                             data['contractorReviewStatus'] != 'completed') ...[
-                          const SizedBox(height: 16),
                           OutlinedButton(
                             onPressed: () async {
                               await db.collection('jobs').doc(jobId).update({
@@ -663,23 +725,46 @@ class JobDetailScreen extends StatelessWidget {
     bool hasSubmittedReview = data[reviewStatusField] == 'completed';
 
     if (hasSubmittedReview) {
-      return Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: Colors.grey.shade100,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade300),
-        ),
-        child: const Center(
-          child: Text(
-            'Awaiting Other Party\'s Review',
-            style: TextStyle(
-              fontSize: 16,
-              color: Colors.grey,
-              fontWeight: FontWeight.bold,
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade300),
+            ),
+            child: const Center(
+              child: Text(
+                'Awaiting Other Party\'s Review',
+                style: TextStyle(
+                  fontSize: 16,
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+            },
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+            ),
+            child: const Text(
+              'Go Back',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF889B77),
+              ),
+            ),
+          ),
+        ],
       );
     } else {
       return ElevatedButton(
@@ -858,6 +943,13 @@ class JobDetailScreen extends StatelessWidget {
                                   'read': false,
                                   'createdAt': FieldValue.serverTimestamp(),
                                 });
+                            
+                            if (context.mounted) {
+                              Navigator.of(context).pushAndRemoveUntil(
+                                MaterialPageRoute(builder: (_) => const DashboardScreen()),
+                                (route) => false,
+                              );
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.green,

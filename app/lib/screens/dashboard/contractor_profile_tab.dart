@@ -12,6 +12,7 @@ import 'package:app/screens/dashboard/edit_skills_menu_screen.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:app/services/tour_keys.dart';
 import 'package:app/l10n/app_localizations.dart';
+import 'package:app/providers/language_provider.dart';
 
 class ContractorProfileTab extends StatefulWidget {
   const ContractorProfileTab({super.key});
@@ -271,6 +272,16 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
     final bio = authProvider.bio ?? 'Bio not provided.';
     final skills = authProvider.skills;
     final portfolioUrls = authProvider.portfolioUrls;
+
+    final languageProvider = Provider.of<LanguageProvider>(context);
+    final currentLangCode = languageProvider.currentLocale.languageCode;
+    String langName = 'English';
+    switch (currentLangCode) {
+      case 'hi': langName = 'हिन्दी'; break;
+      case 'bn': langName = 'বাংলা'; break;
+      case 'ur': langName = 'اردو'; break;
+      default: langName = 'English'; break;
+    }
 
     return SingleChildScrollView(
       child: Padding(
@@ -548,6 +559,67 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
                   ],
                 ),
               ),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.language, color: Colors.grey.shade700),
+              ),
+              title: Text(AppLocalizations.of(context)?.language ?? 'Language', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              subtitle: Text(langName, style: TextStyle(color: Colors.grey.shade600)),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () {
+                showModalBottomSheet(
+                  context: context,
+                  builder: (ctx) {
+                    return SafeArea(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ListTile(
+                            title: const Text('English'),
+                            trailing: currentLangCode == 'en' ? const Icon(Icons.check, color: Colors.blue) : null,
+                            onTap: () {
+                              languageProvider.changeLanguage('en');
+                              Navigator.pop(ctx);
+                            },
+                          ),
+                          ListTile(
+                            title: const Text('हिन्दी'),
+                            trailing: currentLangCode == 'hi' ? const Icon(Icons.check, color: Colors.blue) : null,
+                            onTap: () {
+                              languageProvider.changeLanguage('hi');
+                              Navigator.pop(ctx);
+                            },
+                          ),
+                          ListTile(
+                            title: const Text('বাংলা'),
+                            trailing: currentLangCode == 'bn' ? const Icon(Icons.check, color: Colors.blue) : null,
+                            onTap: () {
+                              languageProvider.changeLanguage('bn');
+                              Navigator.pop(ctx);
+                            },
+                          ),
+                          ListTile(
+                            title: const Text('اردو'),
+                            trailing: currentLangCode == 'ur' ? const Icon(Icons.check, color: Colors.blue) : null,
+                            onTap: () {
+                              languageProvider.changeLanguage('ur');
+                              Navigator.pop(ctx);
+                            },
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                );
+              },
             ),
             const SizedBox(height: 16),
             ListTile(

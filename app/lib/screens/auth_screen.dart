@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/legal_agreements_screen.dart';
 import 'package:app/widgets/onboarding_progress_bar.dart';
+import 'package:app/l10n/app_localizations.dart';
 
 class AuthScreen extends StatefulWidget {
   final String role; // 'client' or 'contractor'
@@ -21,9 +22,11 @@ class _AuthScreenState extends State<AuthScreen> {
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
-  String get _displayRole {
+  String _displayRole(BuildContext context) {
     if (widget.role.isEmpty) return 'Kaam Down';
-    return widget.role == 'client' ? 'Host' : 'Helper';
+    return widget.role == 'client' 
+      ? AppLocalizations.of(context)?.host ?? 'Host' 
+      : AppLocalizations.of(context)?.helper ?? 'Helper';
   }
 
   @override
@@ -43,17 +46,17 @@ class _AuthScreenState extends State<AuthScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Account Already Exists'),
+        title: Text(AppLocalizations.of(ctx)?.accountAlreadyExists ?? 'Account Already Exists'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'An account with this email address is already registered. Would you like to login instead?',
+            Text(
+              AppLocalizations.of(ctx)?.accountExistsLoginInstead ?? 'An account with this email address is already registered. Would you like to login instead?',
             ),
             if (rawError.isNotEmpty) ...[
               const SizedBox(height: 16),
-              const Text('Error Details:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              Text(AppLocalizations.of(ctx)?.errorDetails ?? 'Error Details:', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
               Text(rawError, style: const TextStyle(color: Colors.red, fontSize: 12)),
             ],
           ],
@@ -61,7 +64,7 @@ class _AuthScreenState extends State<AuthScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(), // Close message
-            child: const Text('OK'),
+            child: Text(AppLocalizations.of(ctx)?.ok ?? 'OK'),
           ),
           ElevatedButton(
             onPressed: () {
@@ -70,7 +73,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 _isLogin = true; // Switch to login screen
               });
             },
-            child: const Text('Login'),
+            child: Text(AppLocalizations.of(ctx)?.logInButton ?? 'Login'),
           ),
         ],
       ),
@@ -158,14 +161,14 @@ class _AuthScreenState extends State<AuthScreen> {
     if (_isLoading) {
       return Scaffold(
         appBar: AppBar(
-          title: Text(_isLogin ? 'Logging In...' : 'Registering...'),
+          title: Text(_isLogin ? (AppLocalizations.of(context)?.loggingIn ?? 'Logging In...') : (AppLocalizations.of(context)?.registering ?? 'Registering...')),
         ),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(_isLogin ? 'Welcome Back' : 'Create Account')),
+      appBar: AppBar(title: Text(_isLogin ? (AppLocalizations.of(context)?.welcomeBack ?? 'Welcome Back') : (AppLocalizations.of(context)?.createAccount ?? 'Create Account'))),
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
@@ -182,8 +185,10 @@ class _AuthScreenState extends State<AuthScreen> {
                 if (!_isLogin) const SizedBox(height: 24),
                 Text(
                   _isLogin
-                      ? (widget.role.isEmpty ? 'Log in to your account' : 'Log in to your $_displayRole account')
-                      : 'Sign up as a $_displayRole',
+                      ? (widget.role.isEmpty 
+                          ? (AppLocalizations.of(context)?.logInToYourAccount ?? 'Log in to your account')
+                          : (AppLocalizations.of(context)?.logInToYourRole(_displayRole(context)) ?? 'Log in to your ${_displayRole(context)} account'))
+                      : (AppLocalizations.of(context)?.signUpAsRole(_displayRole(context)) ?? 'Sign up as a ${_displayRole(context)}'),
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -192,30 +197,30 @@ class _AuthScreenState extends State<AuthScreen> {
                 const SizedBox(height: 32),
                 TextFormField(
                   controller: _emailController,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    prefixIcon: Icon(Icons.email_outlined),
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.of(context)?.email ?? 'Email',
+                    prefixIcon: const Icon(Icons.email_outlined),
                   ),
                   keyboardType: TextInputType.emailAddress,
                   validator: (value) =>
-                      value!.isEmpty ? 'Please enter your email' : null,
+                      value!.isEmpty ? (AppLocalizations.of(context)?.pleaseEnterYourEmail ?? 'Please enter your email') : null,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _passwordController,
-                  decoration: const InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: Icon(Icons.lock_outline),
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.of(context)?.password ?? 'Password',
+                    prefixIcon: const Icon(Icons.lock_outline),
                   ),
                   obscureText: true,
                   validator: (value) => value!.length < 6
-                      ? 'Password must be at least 6 characters'
+                      ? (AppLocalizations.of(context)?.passwordLengthError ?? 'Password must be at least 6 characters')
                       : null,
                 ),
                 const SizedBox(height: 32),
                 ElevatedButton(
                   onPressed: _submit,
-                  child: Text(_isLogin ? 'Log In' : 'Sign Up'),
+                  child: Text(_isLogin ? (AppLocalizations.of(context)?.logInButton ?? 'Log In') : (AppLocalizations.of(context)?.signUpButton ?? 'Sign Up')),
                 ),
                 const SizedBox(height: 24),
                 Row(
@@ -232,12 +237,13 @@ class _AuthScreenState extends State<AuthScreen> {
                   ],
                 ),
                 const SizedBox(height: 24),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    // Implement Google Sign In
-                  },
-                  icon: const Icon(Icons.g_mobiledata, size: 32),
-                  label: const Text('Continue with Google'),
+                Opacity(
+                  opacity: 0.5,
+                  child: OutlinedButton.icon(
+                    onPressed: null, // Disabled for now
+                    icon: const Icon(Icons.g_mobiledata, size: 32),
+                    label: Text(AppLocalizations.of(context)?.continueWithGoogle ?? 'Continue with Google'),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
@@ -257,7 +263,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     }
                   },
                   icon: const Icon(Icons.facebook, size: 28),
-                  label: const Text('Continue with Facebook'),
+                  label: Text(AppLocalizations.of(context)?.continueWithFacebook ?? 'Continue with Facebook'),
                 ),
                 const SizedBox(height: 32),
                 TextButton(
@@ -268,8 +274,8 @@ class _AuthScreenState extends State<AuthScreen> {
                   },
                   child: Text(
                     _isLogin
-                        ? 'Don\'t have an account? Sign Up'
-                        : 'Already have an account? Log In',
+                        ? (AppLocalizations.of(context)?.dontHaveAccount ?? 'Don\'t have an account? Sign Up')
+                        : (AppLocalizations.of(context)?.alreadyHaveAccount ?? 'Already have an account? Log In'),
                   ),
                 ),
               ],

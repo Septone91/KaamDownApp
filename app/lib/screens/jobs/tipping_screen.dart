@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:confetti/confetti.dart';
 import 'package:app/core/theme.dart';
+import 'package:app/screens/dashboard_screen.dart';
 
 class TippingScreen extends StatefulWidget {
   const TippingScreen({super.key});
@@ -74,7 +75,10 @@ class _TippingScreenState extends State<TippingScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 14.0),
               ),
               onPressed: () {
-                Navigator.of(context).popUntil((route) => route.isFirst);
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const DashboardScreen()),
+                  (route) => false,
+                );
               },
               child: const Text('Return Home', style: TextStyle(fontSize: 16)),
             ),
@@ -93,7 +97,10 @@ class _TippingScreenState extends State<TippingScreen> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.close),
-          onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
+          onPressed: () => Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const DashboardScreen()),
+            (route) => false,
+          ),
         ),
       ),
       body: Stack(
@@ -211,7 +218,10 @@ class _TippingScreenState extends State<TippingScreen> {
                   TextButton(
                     onPressed: _isProcessing
                         ? null
-                        : () => Navigator.of(context).popUntil((route) => route.isFirst),
+                        : () => Navigator.of(context).pushAndRemoveUntil(
+                              MaterialPageRoute(builder: (_) => const DashboardScreen()),
+                              (route) => false,
+                            ),
                     child: const Text(
                       'No Thanks',
                       style: TextStyle(

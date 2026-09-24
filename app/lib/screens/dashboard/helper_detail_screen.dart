@@ -45,8 +45,8 @@ class HelperDetailScreen extends StatelessWidget {
     final skills = List<String>.from(helperData['skills'] ?? []);
     final List<String> portfolioUrls = helperData['portfolioUrls'] != null ? List<String>.from(helperData['portfolioUrls']) : [];
     
-    final averageRating = (helperData['averageRating'] as num?)?.toDouble() ?? 0.0;
-    final reviewCount = (helperData['reviewCount'] as num?)?.toInt() ?? 0;
+    final averageRating = (helperData['averageRating'] as num?)?.toDouble() ?? (helperData['contractorRating'] as num?)?.toDouble() ?? 0.0;
+    final reviewCount = (helperData['reviewCount'] as num?)?.toInt() ?? (helperData['contractorReviewCount'] as num?)?.toInt() ?? 0;
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFAFA),

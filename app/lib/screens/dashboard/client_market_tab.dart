@@ -493,8 +493,8 @@ class _ClientMarketTabState extends State<ClientMarketTab> {
                     final bio = data['bio'] ?? '';
                     final skills = List<String>.from(data['skills'] ?? []);
                     
-                    final averageRating = (data['averageRating'] as num?)?.toDouble() ?? 0.0;
-                    final reviewCount = (data['reviewCount'] as num?)?.toInt() ?? 0;
+                    final averageRating = (data['averageRating'] as num?)?.toDouble() ?? (data['contractorRating'] as num?)?.toDouble() ?? 0.0;
+                    final reviewCount = (data['reviewCount'] as num?)?.toInt() ?? (data['contractorReviewCount'] as num?)?.toInt() ?? 0;
 
                     final lat = (data['latitude'] as num?)?.toDouble();
                     final lng = (data['longitude'] as num?)?.toDouble();

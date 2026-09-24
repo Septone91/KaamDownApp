@@ -1,5 +1,11 @@
 {
   "@@locale": "en",
+  "language": "Language",
+  "selectLanguage": "Select Language",
+  "english": "English",
+  "hindi": "Hindi",
+  "bangla": "Bangla",
+  "urdu": "Urdu",
   "tourWelcomeTitle": "Welcome to Kaam Down!",
   "tourWelcomeBody": "Would you like a quick tour to get started?",
   "tourBeginButton": "Begin Tour",
@@ -45,5 +51,55 @@
   "hostTour9Title": "Switch Modes",
   "hostTour9Body": "If you are looking to provide a service, you can tap on it to create your Helper Profile.",
   "hostTour10Title": "Job Complete",
-  "hostTour10Body": "Once the job is done, you can tap on it and select \"Job Complete\"."
+  "hostTour10Body": "Once the job is done, you can tap on it and select \"Job Complete\".",
+  
+  "needTo": "Need to\n",
+  "kaamDown": "Kaam Down?",
+  "chooseProceed": "Choose how you want to proceed.",
+  "signUpTitle": "Sign-Up",
+  "signUpSubtitle": "Create a new\naccount",
+  "loginTitle": "Login",
+  "loginSubtitle": "Access your\nexisting account",
+  "letsGetStarted": "Let's get you started!",
+  "selectRoleToContinue": "Select your role to continue.",
+  "host": "Host",
+  "findHelpForTasks": "Find help for tasks",
+  "helper": "Helper",
+  "offerYourServices": "Offer your services",
+  "back": "Back",
+  "accountAlreadyExists": "Account Already Exists",
+  "accountExistsLoginInstead": "An account with this email address is already registered. Would you like to login instead?",
+  "errorDetails": "Error Details:",
+  "ok": "OK",
+  "loggingIn": "Logging In...",
+  "registering": "Registering...",
+  "welcomeBack": "Welcome Back",
+  "createAccount": "Create Account",
+  "logInToYourAccount": "Log in to your account",
+  "logInToYourRole": "Log in to your {role} account",
+  "@logInToYourRole": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "signUpAsRole": "Sign up as a {role}",
+  "@signUpAsRole": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "email": "Email",
+  "pleaseEnterYourEmail": "Please enter your email",
+  "password": "Password",
+  "passwordLengthError": "Password must be at least 6 characters",
+  "logInButton": "Log In",
+  "signUpButton": "Sign Up",
+  "continueWithGoogle": "Continue with Google",
+  "continueWithFacebook": "Continue with Facebook",
+  "dontHaveAccount": "Don't have an account? Sign Up",
+  "alreadyHaveAccount": "Already have an account? Log In"
 }

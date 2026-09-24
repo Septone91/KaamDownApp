@@ -9,6 +9,24 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get language => 'Language';
+
+  @override
+  String get selectLanguage => 'Select Language';
+
+  @override
+  String get english => 'English';
+
+  @override
+  String get hindi => 'Hindi';
+
+  @override
+  String get bangla => 'Bangla';
+
+  @override
+  String get urdu => 'Urdu';
+
+  @override
   String get tourWelcomeTitle => 'Welcome to Kaam Down!';
 
   @override
@@ -157,4 +175,114 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get hostTour10Body =>
       'Once the job is done, you can tap on it and select \"Job Complete\".';
+
+  @override
+  String get needTo => 'Need to\n';
+
+  @override
+  String get kaamDown => 'Kaam Down?';
+
+  @override
+  String get chooseProceed => 'Choose how you want to proceed.';
+
+  @override
+  String get signUpTitle => 'Sign-Up';
+
+  @override
+  String get signUpSubtitle => 'Create a new\naccount';
+
+  @override
+  String get loginTitle => 'Login';
+
+  @override
+  String get loginSubtitle => 'Access your\nexisting account';
+
+  @override
+  String get letsGetStarted => 'Let\'s get you started!';
+
+  @override
+  String get selectRoleToContinue => 'Select your role to continue.';
+
+  @override
+  String get host => 'Host';
+
+  @override
+  String get findHelpForTasks => 'Find help for tasks';
+
+  @override
+  String get helper => 'Helper';
+
+  @override
+  String get offerYourServices => 'Offer your services';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get accountAlreadyExists => 'Account Already Exists';
+
+  @override
+  String get accountExistsLoginInstead =>
+      'An account with this email address is already registered. Would you like to login instead?';
+
+  @override
+  String get errorDetails => 'Error Details:';
+
+  @override
+  String get ok => 'OK';
+
+  @override
+  String get loggingIn => 'Logging In...';
+
+  @override
+  String get registering => 'Registering...';
+
+  @override
+  String get welcomeBack => 'Welcome Back';
+
+  @override
+  String get createAccount => 'Create Account';
+
+  @override
+  String get logInToYourAccount => 'Log in to your account';
+
+  @override
+  String logInToYourRole(String role) {
+    return 'Log in to your $role account';
+  }
+
+  @override
+  String signUpAsRole(String role) {
+    return 'Sign up as a $role';
+  }
+
+  @override
+  String get email => 'Email';
+
+  @override
+  String get pleaseEnterYourEmail => 'Please enter your email';
+
+  @override
+  String get password => 'Password';
+
+  @override
+  String get passwordLengthError => 'Password must be at least 6 characters';
+
+  @override
+  String get logInButton => 'Log In';
+
+  @override
+  String get signUpButton => 'Sign Up';
+
+  @override
+  String get continueWithGoogle => 'Continue with Google';
+
+  @override
+  String get continueWithFacebook => 'Continue with Facebook';
+
+  @override
+  String get dontHaveAccount => 'Don\'t have an account? Sign Up';
+
+  @override
+  String get alreadyHaveAccount => 'Already have an account? Log In';
 }

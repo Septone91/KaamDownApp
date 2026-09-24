@@ -10,6 +10,7 @@ import 'package:app/screens/helper_skills_screen.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:app/services/tour_keys.dart';
 import 'package:app/l10n/app_localizations.dart';
+import 'package:app/providers/language_provider.dart';
 
 class ClientProfileTab extends StatefulWidget {
   const ClientProfileTab({super.key});
@@ -19,6 +20,13 @@ class ClientProfileTab extends StatefulWidget {
 }
 
 class _ClientProfileTabState extends State<ClientProfileTab> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   String _getInitials(String? name) {
     if (name == null || name.trim().isEmpty) return '??';
@@ -232,6 +240,16 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
+    final languageProvider = Provider.of<LanguageProvider>(context);
+    final currentLangCode = languageProvider.currentLocale.languageCode;
+    String langName = 'English';
+    switch (currentLangCode) {
+      case 'hi': langName = 'हिन्दी'; break;
+      case 'bn': langName = 'বাংলা'; break;
+      case 'ur': langName = 'اردو'; break;
+      default: langName = 'English';
+    }
+
     final userName = authProvider.name ?? 'Host';
     final userInitials = _getInitials(authProvider.name);
     final userLocation =
@@ -241,6 +259,7 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
     final profileImageUrl = authProvider.profileImageUrl;
 
     return SingleChildScrollView(
+      controller: _scrollController,
       child: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
@@ -314,6 +333,59 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
               value: userEmail,
               onTap: () {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Email cannot be changed at this time.')));
+              },
+            ),
+            const SizedBox(height: 16),
+            _buildSettingsItem(
+              context,
+              icon: Icons.language,
+              title: AppLocalizations.of(context)?.language ?? 'Language',
+              value: langName,
+              onTap: () {
+                showModalBottomSheet(
+                  context: context,
+                  builder: (ctx) {
+                    return SafeArea(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ListTile(
+                            title: const Text('English'),
+                            trailing: currentLangCode == 'en' ? const Icon(Icons.check, color: Colors.blue) : null,
+                            onTap: () {
+                              languageProvider.changeLanguage('en');
+                              Navigator.pop(ctx);
+                            },
+                          ),
+                          ListTile(
+                            title: const Text('हिन्दी'),
+                            trailing: currentLangCode == 'hi' ? const Icon(Icons.check, color: Colors.blue) : null,
+                            onTap: () {
+                              languageProvider.changeLanguage('hi');
+                              Navigator.pop(ctx);
+                            },
+                          ),
+                          ListTile(
+                            title: const Text('বাংলা'),
+                            trailing: currentLangCode == 'bn' ? const Icon(Icons.check, color: Colors.blue) : null,
+                            onTap: () {
+                              languageProvider.changeLanguage('bn');
+                              Navigator.pop(ctx);
+                            },
+                          ),
+                          ListTile(
+                            title: const Text('اردو'),
+                            trailing: currentLangCode == 'ur' ? const Icon(Icons.check, color: Colors.blue) : null,
+                            onTap: () {
+                              languageProvider.changeLanguage('ur');
+                              Navigator.pop(ctx);
+                            },
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                );
               },
             ),
             const SizedBox(height: 16),

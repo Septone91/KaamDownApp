@@ -9,6 +9,7 @@ import 'package:app/firebase_options.dart';
 import 'package:app/core/theme.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/providers/category_provider.dart';
+import 'package:app/providers/language_provider.dart';
 import 'package:app/screens/splash_screen.dart';
 import 'package:app/screens/landing_screen.dart';
 import 'package:app/screens/role_selection_screen.dart';
@@ -34,21 +35,30 @@ class KaamDownApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => CategoryProvider()..fetchCategories()),
+        ChangeNotifierProvider(create: (_) => LanguageProvider()),
       ],
-      child: MaterialApp(
-        title: 'Kaam Down',
-        theme: AppTheme.theme,
-        debugShowCheckedModeBanner: false,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: const [
-          Locale('en', ''),
-        ],
-        home: const AuthWrapper(),
+      child: Consumer<LanguageProvider>(
+        builder: (context, languageProvider, child) {
+          return MaterialApp(
+            title: 'Kaam Down',
+            theme: AppTheme.theme,
+            debugShowCheckedModeBanner: false,
+            locale: languageProvider.currentLocale,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [
+              Locale('en', ''),
+              Locale('hi', ''),
+              Locale('bn', ''),
+              Locale('ur', ''),
+            ],
+            home: const AuthWrapper(),
+          );
+        },
       ),
     );
   }
@@ -67,13 +77,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 8700), () {
-      if (mounted) {
-        setState(() {
-          _showSplash = false;
-        });
-      }
-    });
+    // Splash screen now handles its own timing
   }
 
   @override
@@ -81,7 +85,15 @@ class _AuthWrapperState extends State<AuthWrapper> {
     final authProvider = Provider.of<AuthProvider>(context);
 
     if (_showSplash) {
-      return const SplashScreen();
+      return SplashScreen(
+        onFinish: () {
+          if (mounted) {
+            setState(() {
+              _showSplash = false;
+            });
+          }
+        },
+      );
     }
 
     if (authProvider.isAuthenticated) {
