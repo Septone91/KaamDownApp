@@ -126,8 +126,8 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
           final preferredLanguages = (data['preferredLanguages'] as List<dynamic>?)?.cast<String>();
           final helperLanguages = authProvider.languages;
           if (preferredLanguages != null && preferredLanguages.isNotEmpty) {
-            // If the host requested specific languages, the helper must speak ALL of them
-            final hasMatch = preferredLanguages.every((lang) => helperLanguages.contains(lang));
+            // If the host requested specific languages, the helper must speak AT LEAST ONE of them
+            final hasMatch = preferredLanguages.any((lang) => helperLanguages.contains(lang));
             if (!hasMatch) {
               continue;
             }
