@@ -75,10 +75,7 @@ class _TippingScreenState extends State<TippingScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 14.0),
               ),
               onPressed: () {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const DashboardScreen()),
-                  (route) => false,
-                );
+                Navigator.of(context).popUntil((route) => route.isFirst);
               },
               child: const Text('Return Home', style: TextStyle(fontSize: 16)),
             ),
@@ -97,10 +94,7 @@ class _TippingScreenState extends State<TippingScreen> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.close),
-          onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(builder: (_) => const DashboardScreen()),
-            (route) => false,
-          ),
+          onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
         ),
       ),
       body: Stack(
@@ -218,10 +212,7 @@ class _TippingScreenState extends State<TippingScreen> {
                   TextButton(
                     onPressed: _isProcessing
                         ? null
-                        : () => Navigator.of(context).pushAndRemoveUntil(
-                              MaterialPageRoute(builder: (_) => const DashboardScreen()),
-                              (route) => false,
-                            ),
+                        : () => Navigator.of(context).popUntil((route) => route.isFirst),
                     child: const Text(
                       'No Thanks',
                       style: TextStyle(

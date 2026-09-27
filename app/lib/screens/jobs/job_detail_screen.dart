@@ -664,10 +664,7 @@ class JobDetailScreen extends StatelessWidget {
                               'assignedContractorId': uid,
                             });
                             if (context.mounted) {
-                              Navigator.of(context).pushAndRemoveUntil(
-                                MaterialPageRoute(builder: (_) => const DashboardScreen()),
-                                (route) => false,
-                              );
+                              Navigator.of(context).popUntil((route) => route.isFirst);
                             }
                           },
                           style: ElevatedButton.styleFrom(
@@ -1052,10 +1049,7 @@ class JobDetailScreen extends StatelessWidget {
                                 });
                             
                             if (context.mounted) {
-                              Navigator.of(context).pushAndRemoveUntil(
-                                MaterialPageRoute(builder: (_) => const DashboardScreen()),
-                                (route) => false,
-                              );
+                              Navigator.of(context).popUntil((route) => route.isFirst);
                             }
                           },
                           style: ElevatedButton.styleFrom(
