@@ -11,12 +11,14 @@ class ShareQrDialog extends StatelessWidget {
   final String title;
   final String description;
   final String url;
+  final Widget? customCard;
 
   ShareQrDialog({
     Key? key,
     required this.title,
     required this.description,
     required this.url,
+    this.customCard,
   }) : super(key: key);
 
   final GlobalKey _qrKey = GlobalKey();
@@ -62,7 +64,7 @@ class ShareQrDialog extends StatelessWidget {
               message: 'Long press to copy image',
               child: RepaintBoundary(
                 key: _qrKey,
-                child: Container(
+                child: customCard ?? Container(
                   color: Colors.white, // Ensure a white background for the copied image
                   padding: const EdgeInsets.all(8.0),
                   child: QrCodeWidget(
