@@ -48,6 +48,7 @@ class ShareQrDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
       title: Text(title, textAlign: TextAlign.center),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -65,7 +66,20 @@ class ShareQrDialog extends StatelessWidget {
               child: RepaintBoundary(
                 key: _qrKey,
                 child: customCard != null 
-                    ? SizedBox(width: 320, child: customCard)
+                    ? Builder(
+                        builder: (context) {
+                          final cardWidth = MediaQuery.of(context).size.height * 0.55;
+                          final cardHeight = cardWidth / 1.586;
+                          return RotatedBox(
+                            quarterTurns: 1,
+                            child: SizedBox(
+                              width: cardWidth, 
+                              height: cardHeight,
+                              child: customCard,
+                            ),
+                          );
+                        }
+                      )
                     : Container(
                         color: Colors.white, // Ensure a white background for the copied image
                         padding: const EdgeInsets.all(8.0),
