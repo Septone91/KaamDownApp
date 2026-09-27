@@ -50,62 +50,64 @@ class ShareQrDialog extends StatelessWidget {
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
       title: Text(title, textAlign: TextAlign.center),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            description,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.grey),
-          ),
-          const SizedBox(height: 16),
-          GestureDetector(
-            onLongPress: () => _copyQrCodeImage(context),
-            child: Tooltip(
-              message: 'Long press to copy image',
-              child: RepaintBoundary(
-                key: _qrKey,
-                child: customCard != null 
-                    ? Builder(
-                        builder: (context) {
-                          // The height of the card becomes its visual width when rotated.
-                          // We want the visual width to span about 80% of the screen width.
-                          final cardHeight = MediaQuery.of(context).size.width * 0.8;
-                          final cardWidth = cardHeight * 1.586;
-                          return RotatedBox(
-                            quarterTurns: 1,
-                            child: SizedBox(
-                              width: cardWidth, 
-                              height: cardHeight,
-                              child: customCard,
-                            ),
-                          );
-                        }
-                      )
-                    : Container(
-                        color: Colors.white, // Ensure a white background for the copied image
-                        padding: const EdgeInsets.all(8.0),
-                        child: QrCodeWidget(
-                          url: url,
-                          size: 200,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 16),
+            GestureDetector(
+              onLongPress: () => _copyQrCodeImage(context),
+              child: Tooltip(
+                message: 'Long press to copy image',
+                child: RepaintBoundary(
+                  key: _qrKey,
+                  child: customCard != null 
+                      ? Builder(
+                          builder: (context) {
+                            // The height of the card becomes its visual width when rotated.
+                            // We want the visual width to span about 80% of the screen width.
+                            final cardHeight = MediaQuery.of(context).size.width * 0.8;
+                            final cardWidth = cardHeight * 1.586;
+                            return RotatedBox(
+                              quarterTurns: 1,
+                              child: SizedBox(
+                                width: cardWidth, 
+                                height: cardHeight,
+                                child: customCard,
+                              ),
+                            );
+                          }
+                        )
+                      : Container(
+                          color: Colors.white, // Ensure a white background for the copied image
+                          padding: const EdgeInsets.all(8.0),
+                          child: QrCodeWidget(
+                            url: url,
+                            size: 200,
+                          ),
                         ),
-                      ),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: () {
-              ShareUtils.shareUrl(url, subject: title);
-            },
-            icon: const Icon(Icons.share),
-            label: const Text('Share via App'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).primaryColor,
-              foregroundColor: Colors.white,
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () {
+                ShareUtils.shareUrl(url, subject: title);
+              },
+              icon: const Icon(Icons.share),
+              label: const Text('Share via App'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).primaryColor,
+                foregroundColor: Colors.white,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       actions: [
         TextButton(

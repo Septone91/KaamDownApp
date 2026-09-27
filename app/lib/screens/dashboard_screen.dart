@@ -388,6 +388,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           name: authProvider.name ?? 'Helper',
                           profileImageUrl: authProvider.profileImageUrl,
                           reviewsCount: authProvider.contractorReviewCount,
+                          rating: authProvider.contractorRating,
                         ),
                       ),
                     );

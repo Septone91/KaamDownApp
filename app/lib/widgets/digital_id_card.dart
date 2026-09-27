@@ -7,6 +7,7 @@ class DigitalIdCard extends StatelessWidget {
   final String name;
   final String? profileImageUrl;
   final int reviewsCount;
+  final double rating;
 
   const DigitalIdCard({
     super.key,
@@ -14,6 +15,7 @@ class DigitalIdCard extends StatelessWidget {
     required this.name,
     this.profileImageUrl,
     this.reviewsCount = 0,
+    this.rating = 0.0,
   });
 
   @override
@@ -86,12 +88,18 @@ class DigitalIdCard extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 4),
-                                  Text(
-                                    '$reviewsCount Review${reviewsCount == 1 ? '' : 's'}',
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      color: Color(0xFF9094A6),
-                                    ),
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.star, color: Colors.amber, size: 16),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '${rating.toStringAsFixed(1)} ($reviewsCount Review${reviewsCount == 1 ? '' : 's'})',
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          color: Color(0xFF9094A6),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   const SizedBox(height: 8),
                                   // Badges placeholder
@@ -104,7 +112,7 @@ class DigitalIdCard extends StatelessWidget {
                                           vertical: 4,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Theme.of(context).primaryColor.withOpacity(0.1),
+                                          color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
                                           borderRadius: BorderRadius.circular(8),
                                         ),
                                         child: Text(
@@ -138,7 +146,7 @@ class DigitalIdCard extends StatelessWidget {
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: QrCodeWidget(url: url, size: 80),
+                        child: QrCodeWidget(url: url, size: 120),
                       ),
                     ],
                   ),
