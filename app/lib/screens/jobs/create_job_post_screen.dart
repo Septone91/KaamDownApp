@@ -60,7 +60,7 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
 
   final List<String> _timingOptions = ['ASAP', 'Within 1 Week', 'Within 1 Month', 'Flexible'];
   final List<String> _budgetOptions = ['Fixed Price', 'Hourly', 'Quote Needed'];
-  final List<String> _languageOptions = ['English', 'Bangla', 'Hindi', 'Urdu', 'Other'];
+  final List<String> _languageOptions = ['English', 'Bangla', 'Hindi', 'Urdu'];
 
   // Controllers for Step 3 to ensure text is maintained
   final _titleController = TextEditingController();
