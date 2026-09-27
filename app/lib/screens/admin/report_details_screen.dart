@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 class ReportDetailsScreen extends StatefulWidget {
   final String reportId;
@@ -52,10 +53,22 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
 
     setState(() => _isLoading = true);
     try {
-      String collectionName = targetType == 'job' ? 'jobs' : 'users';
-      await FirebaseFirestore.instance.collection(collectionName).doc(targetId).update({
-        'status': 'suspended',
-      });
+      if (targetType == 'user') {
+        final callable = FirebaseFunctions.instance.httpsCallable('suspendUser');
+        await callable.call({
+          'userId': targetId,
+          'isSuspended': true,
+        });
+        await FirebaseFirestore.instance.collection('users').doc(targetId).update({
+          'status': 'suspended',
+        });
+      } else {
+        String collectionName = targetType == 'job' ? 'jobs' : 'users';
+        await FirebaseFirestore.instance.collection(collectionName).doc(targetId).update({
+          'status': 'suspended',
+        });
+      }
+      
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${targetType == 'job' ? 'Job' : 'User'} has been suspended.')));
       }

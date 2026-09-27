@@ -89,7 +89,9 @@ class _UserManagementTabState extends State<UserManagementTab> {
         
         // Results List
         Expanded(
-          child: StreamBuilder<QuerySnapshot>(
+          child: (_searchQuery.isEmpty && _roleFilter == 'All' && _statusFilter == 'All')
+              ? const Center(child: Text('Enter a search query or select a filter to view users.', style: TextStyle(color: Colors.grey, fontSize: 16)))
+              : StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance.collection('users').orderBy('createdAt', descending: true).snapshots(),
             builder: (context, snapshot) {
               if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -296,6 +298,12 @@ class _UserManagementTabState extends State<UserManagementTab> {
         'userId': userId,
         'isSuspended': isSuspended,
       });
+      
+      // Update the Firestore document to reflect the change immediately in the admin view
+      await FirebaseFirestore.instance.collection('users').doc(userId).update({
+        'status': newStatus,
+      });
+      
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('User status updated to $newStatus')));
       }
