@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:app/widgets/suspend_reason_dialog.dart';
 
 class ReportDetailsScreen extends StatefulWidget {
   final String reportId;
@@ -51,6 +52,15 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
       return;
     }
 
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SuspendReasonDialog(
+        targetName: targetType == 'job' ? 'Job' : 'User',
+      ),
+    );
+    
+    if (reason == null) return; // Cancelled
+
     setState(() => _isLoading = true);
     try {
       if (targetType == 'user') {
@@ -61,11 +71,13 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
         });
         await FirebaseFirestore.instance.collection('users').doc(targetId).update({
           'status': 'suspended',
+          'suspensionReason': reason,
         });
       } else {
         String collectionName = targetType == 'job' ? 'jobs' : 'users';
         await FirebaseFirestore.instance.collection(collectionName).doc(targetId).update({
           'status': 'suspended',
+          'suspensionReason': reason,
         });
       }
       

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:app/widgets/suspend_reason_dialog.dart';
 
 class UserManagementTab extends StatefulWidget {
   const UserManagementTab({super.key});
@@ -279,7 +280,16 @@ class _UserManagementTabState extends State<UserManagementTab> {
                   title: Text(isSuspended ? 'Restore Account' : 'Suspend Account', style: TextStyle(color: isSuspended ? Colors.green : Colors.red)),
                   onTap: () async {
                     Navigator.pop(bottomSheetContext);
-                    await _updateUserStatus(userId, isSuspended ? 'active' : 'suspended');
+                    if (!isSuspended) {
+                      final reason = await showDialog<String>(
+                        context: context,
+                        builder: (ctx) => SuspendReasonDialog(targetName: name),
+                      );
+                      if (reason == null) return; // Cancelled
+                      await _updateUserStatus(userId, 'suspended', reason: reason);
+                    } else {
+                      await _updateUserStatus(userId, 'active');
+                    }
                   },
                 ),
               ],
@@ -290,7 +300,7 @@ class _UserManagementTabState extends State<UserManagementTab> {
     );
   }
 
-  Future<void> _updateUserStatus(String userId, String newStatus) async {
+  Future<void> _updateUserStatus(String userId, String newStatus, {String? reason}) async {
     try {
       final isSuspended = newStatus == 'suspended';
       final callable = FirebaseFunctions.instance.httpsCallable('suspendUser');
@@ -300,9 +310,14 @@ class _UserManagementTabState extends State<UserManagementTab> {
       });
       
       // Update the Firestore document to reflect the change immediately in the admin view
-      await FirebaseFirestore.instance.collection('users').doc(userId).update({
+      final updates = <String, dynamic>{
         'status': newStatus,
-      });
+      };
+      if (isSuspended && reason != null) {
+        updates['suspensionReason'] = reason;
+      }
+      
+      await FirebaseFirestore.instance.collection('users').doc(userId).update(updates);
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('User status updated to $newStatus')));
