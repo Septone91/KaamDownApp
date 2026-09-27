@@ -353,6 +353,18 @@ class _UserManagementTabState extends State<UserManagementTab> {
           'read': false,
           'createdAt': FieldValue.serverTimestamp(),
         });
+        
+        // Create a report for this manual intervention
+        await FirebaseFirestore.instance.collection('reports').add({
+          'targetUid': userId,
+          'targetType': 'user',
+          'reporterUid': 'admin',
+          'reporterEmail': 'Admin Actions',
+          'reason': 'Manual Intervention',
+          'details': 'Description: ${reason ?? 'None'}\nRemediation: ${remediation ?? 'None'}',
+          'status': 'suspended',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
       }
       
       if (mounted) {
