@@ -51,8 +51,9 @@ Because the Firebase configuration files contain specific project hash keys, you
 
 ## 4. Booting the Application
 
-### 1. Launch a Target Device
-If you are developing for Android natively, wake up an Android emulator:
+### 2. Launch a Target Device
+
+**For Android:**
 ```bash
 # Check available emulators
 flutter emulators
@@ -61,11 +62,28 @@ flutter emulators
 flutter emulators --launch Pixel_9
 ```
 
-### 2. Execute the Build
-Compile the application debug loop natively into the activated emulator:
+**For iOS (macOS only):**
+```bash
+# Launch the iOS Simulator
+open -a Simulator
+
+# Alternatively, find available iOS devices
+flutter devices
+```
+
+### 3. Execute the Build
+Compile the application debug loop natively into the activated emulator/simulator:
 ```bash
 flutter run
 ```
+
+---
+
+## 5. Core Features & Navigation
+
+* **Deep Linking & QR Codes:** Kaam Down supports sharing profiles and jobs via deep links. Links generated open directly into the app on the respective detail screens. Users can also scan generated QR codes.
+* **Localization & Filtering:** Fully localized in multiple languages (English, Hindi, Bengali, Urdu). The Market tab strictly filters job visibility based on the intersection of the Host's preferred languages and the Helper's fluent languages.
+* **Onboarding Flow:** Smooth accordion-style skill selection limits active selection to one category at a time to keep the UI clean.
 
 ---
 
