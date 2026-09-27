@@ -112,6 +112,27 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
             continue;
           }
 
+          // Filter by preferred gender
+          final preferredGender = data['preferredGender'] as String?;
+          final helperGender = authProvider.gender;
+          if (preferredGender != null && preferredGender != 'Either') {
+            // Only apply this rule if we actually know the helper's gender
+            if (helperGender != null && helperGender != preferredGender) {
+              continue;
+            }
+          }
+
+          // Filter by preferred languages
+          final preferredLanguages = (data['preferredLanguages'] as List<dynamic>?)?.cast<String>();
+          final helperLanguages = authProvider.languages;
+          if (preferredLanguages != null && preferredLanguages.isNotEmpty) {
+            // If the host requested specific languages, the helper must speak ALL of them
+            final hasMatch = preferredLanguages.every((lang) => helperLanguages.contains(lang));
+            if (!hasMatch) {
+              continue;
+            }
+          }
+
           // Filter out jobs the contractor has already applied to
           final appliedList = data['appliedContractorIds'] as List<dynamic>?;
           if (appliedList != null &&

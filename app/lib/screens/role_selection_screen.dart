@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/auth_screen.dart';
+import 'package:app/screens/legal_agreements_screen.dart';
 import 'package:app/l10n/app_localizations.dart';
 
 class RoleSelectionScreen extends StatelessWidget {
@@ -42,13 +43,32 @@ class RoleSelectionScreen extends StatelessWidget {
                       title: AppLocalizations.of(context)?.host ?? 'Host',
                       subtitle: AppLocalizations.of(context)?.findHelpForTasks ?? 'Find help for tasks',
                       imagePath: 'assets/images/host_female.png',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const AuthScreen(role: 'client', isLogin: false),
-                          ),
-                        );
+                      onTap: () async {
+                        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                        if (authProvider.isAuthenticated) {
+                          final agreed = await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (agreementContext) => LegalAgreementsScreen(
+                                currentStep: 2,
+                                totalSteps: 3,
+                                onAccepted: () {
+                                  Navigator.pop(agreementContext, true);
+                                },
+                              ),
+                            ),
+                          );
+                          if (agreed == true) {
+                            authProvider.createFirestoreProfileIfMissing('client');
+                          }
+                        } else {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const AuthScreen(role: 'client', isLogin: false),
+                            ),
+                          );
+                        }
                       },
                     ),
                   ),
@@ -58,13 +78,32 @@ class RoleSelectionScreen extends StatelessWidget {
                       title: AppLocalizations.of(context)?.helper ?? 'Helper',
                       subtitle: AppLocalizations.of(context)?.offerYourServices ?? 'Offer your services',
                       imagePath: 'assets/images/helper_male.png',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const AuthScreen(role: 'contractor', isLogin: false),
-                          ),
-                        );
+                      onTap: () async {
+                        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                        if (authProvider.isAuthenticated) {
+                          final agreed = await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (agreementContext) => LegalAgreementsScreen(
+                                currentStep: 2,
+                                totalSteps: 6,
+                                onAccepted: () {
+                                  Navigator.pop(agreementContext, true);
+                                },
+                              ),
+                            ),
+                          );
+                          if (agreed == true) {
+                            authProvider.createFirestoreProfileIfMissing('contractor');
+                          }
+                        } else {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const AuthScreen(role: 'contractor', isLogin: false),
+                            ),
+                          );
+                        }
                       },
                     ),
                   ),
@@ -72,11 +111,14 @@ class RoleSelectionScreen extends StatelessWidget {
               ),
               const Spacer(),
               TextButton.icon(
-                onPressed: () {
+                onPressed: () async {
                   if (Navigator.canPop(context)) {
                     Navigator.pop(context);
                   } else {
-                    Provider.of<AuthProvider>(context, listen: false).signOut();
+                    await Provider.of<AuthProvider>(context, listen: false).signOut();
+                    if (context.mounted) {
+                      Navigator.popUntil(context, (route) => route.isFirst);
+                    }
                   }
                 },
                 icon: const Icon(Icons.arrow_back),

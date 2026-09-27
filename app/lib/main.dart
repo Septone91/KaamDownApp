@@ -18,11 +18,14 @@ import 'package:app/screens/registration_details_screen.dart';
 import 'package:app/screens/helper_skills_screen.dart';
 import 'package:app/screens/admin/admin_console_screen.dart';
 import 'package:app/services/tour_service.dart';
+import 'package:app/services/version_service.dart';
+import 'package:app/services/deep_link_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await TourService.init();
+  await VersionService.init();
   runApp(const KaamDownApp());
 }
 
@@ -40,6 +43,7 @@ class KaamDownApp extends StatelessWidget {
       child: Consumer<LanguageProvider>(
         builder: (context, languageProvider, child) {
           return MaterialApp(
+            navigatorKey: DeepLinkService.instance.navigatorKey,
             title: 'Kaam Down',
             theme: AppTheme.theme,
             debugShowCheckedModeBanner: false,
@@ -77,6 +81,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
   @override
   void initState() {
     super.initState();
+    DeepLinkService.instance.init();
     // Splash screen now handles its own timing
   }
 

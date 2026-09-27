@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 class UserManagementTab extends StatefulWidget {
   const UserManagementTab({super.key});
@@ -148,10 +149,31 @@ class _UserManagementTabState extends State<UserManagementTab> {
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
-                                      child: Text(
-                                        name,
-                                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                                        overflow: TextOverflow.ellipsis,
+                                      child: Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              name,
+                                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          if (data['flaggedForCollusion'] == true) ...[
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Colors.red[50],
+                                                border: Border.all(color: Colors.red[300]!),
+                                                borderRadius: BorderRadius.circular(4),
+                                              ),
+                                              child: const Text(
+                                                'FLAGGED FOR COLLUSION',
+                                                style: TextStyle(fontSize: 10, color: Colors.red, fontWeight: FontWeight.bold),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                     ),
                                     Container(
@@ -268,7 +290,12 @@ class _UserManagementTabState extends State<UserManagementTab> {
 
   Future<void> _updateUserStatus(String userId, String newStatus) async {
     try {
-      await FirebaseFirestore.instance.collection('users').doc(userId).update({'status': newStatus});
+      final isSuspended = newStatus == 'suspended';
+      final callable = FirebaseFunctions.instance.httpsCallable('suspendUser');
+      await callable.call({
+        'userId': userId,
+        'isSuspended': isSuspended,
+      });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('User status updated to $newStatus')));
       }

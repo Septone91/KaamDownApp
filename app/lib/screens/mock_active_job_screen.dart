@@ -5,7 +5,8 @@ import 'package:app/l10n/app_localizations.dart';
 
 class MockActiveJobScreen extends StatefulWidget {
   final bool isForHost;
-  const MockActiveJobScreen({super.key, this.isForHost = false});
+  final bool isOpenState;
+  const MockActiveJobScreen({super.key, this.isForHost = false, this.isOpenState = false});
 
   @override
   State<MockActiveJobScreen> createState() => _MockActiveJobScreenState();
@@ -17,11 +18,15 @@ class _MockActiveJobScreenState extends State<MockActiveJobScreen> {
     return ShowCaseWidget(
       onComplete: (index, key) {
         if (mounted) {
-          Navigator.pop(context);
+          if (key == TourKeys.hostJobActions) {
+            Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MockActiveJobScreen(isForHost: true, isOpenState: false)));
+          } else {
+            Navigator.pop(context);
+          }
         }
       },
       builder: (context) {
-        return _MockActiveJobScreenContent(isForHost: widget.isForHost);
+        return _MockActiveJobScreenContent(isForHost: widget.isForHost, isOpenState: widget.isOpenState);
       },
     );
   }
@@ -29,7 +34,8 @@ class _MockActiveJobScreenState extends State<MockActiveJobScreen> {
 
 class _MockActiveJobScreenContent extends StatefulWidget {
   final bool isForHost;
-  const _MockActiveJobScreenContent({required this.isForHost});
+  final bool isOpenState;
+  const _MockActiveJobScreenContent({required this.isForHost, required this.isOpenState});
 
   @override
   State<_MockActiveJobScreenContent> createState() => _MockActiveJobScreenContentState();
@@ -40,7 +46,13 @@ class _MockActiveJobScreenContentState extends State<_MockActiveJobScreenContent
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ShowCaseWidget.of(context).startShowCase([widget.isForHost ? TourKeys.hostJobComplete : TourKeys.helperJobComplete]);
+      if (widget.isOpenState) {
+        ShowCaseWidget.of(context).startShowCase([TourKeys.hostJobActions]);
+      } else if (widget.isForHost) {
+        ShowCaseWidget.of(context).startShowCase([TourKeys.hostJobComplete]);
+      } else {
+        ShowCaseWidget.of(context).startShowCase([TourKeys.helperJobComplete]);
+      }
     });
   }
 
@@ -59,6 +71,21 @@ class _MockActiveJobScreenContentState extends State<_MockActiveJobScreenContent
             Navigator.pop(context);
           },
         ),
+        actions: [
+          if (widget.isOpenState)
+            Showcase(
+              key: TourKeys.hostJobActions,
+              title: 'Manage Your Job',
+              description: 'You can Share, Edit, or Delete your job post at any time.',
+              child: Row(
+                children: [
+                  IconButton(icon: const Icon(Icons.qr_code, color: Colors.blueAccent), onPressed: () {}),
+                  IconButton(icon: const Icon(Icons.edit, color: Colors.blueAccent), onPressed: () {}),
+                  IconButton(icon: const Icon(Icons.delete, color: Colors.redAccent), onPressed: () {}),
+                ],
+              ),
+            ),
+        ],
       ),
       body: CustomScrollView(
         slivers: [
@@ -273,31 +300,32 @@ class _MockActiveJobScreenContentState extends State<_MockActiveJobScreenContent
               ]),
             ),
           ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Showcase(
-                key: widget.isForHost ? TourKeys.hostJobComplete : TourKeys.helperJobComplete,
-                title: widget.isForHost ? AppLocalizations.of(context)!.hostTour10Title : AppLocalizations.of(context)!.helperTour10Title,
-                description: widget.isForHost ? AppLocalizations.of(context)!.hostTour10Body : AppLocalizations.of(context)!.helperTour10Body,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(56),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+          if (!widget.isOpenState)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Showcase(
+                  key: widget.isForHost ? TourKeys.hostJobComplete : TourKeys.helperJobComplete,
+                  title: widget.isForHost ? AppLocalizations.of(context)!.hostTour10Title : AppLocalizations.of(context)!.helperTour10Title,
+                  description: AppLocalizations.of(context)!.helperTour10Body,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(56),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      elevation: 2,
                     ),
-                    elevation: 2,
+                    onPressed: () {
+                      Navigator.pop(context);
+                    },
+                    child: const Text('Job Complete', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   ),
-                  onPressed: () {
-                    Navigator.pop(context);
-                  },
-                  child: const Text('Job Complete', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

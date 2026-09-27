@@ -315,45 +315,50 @@ class _CreateJobPostScreenState extends State<CreateJobPostScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading || _isLoadingSkills) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.existingJobId != null ? 'Edit Job Post' : 'Create Job Post'),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () {
-            // Save draft one last time before popping
-            _saveDraft();
-            Navigator.pop(context);
-          },
+    return Stack(
+      children: [
+        Scaffold(
+          appBar: AppBar(
+            title: Text(widget.existingJobId != null ? 'Edit Job Post' : 'Create Job Post'),
+            leading: IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () {
+                // Save draft one last time before popping
+                _saveDraft();
+                Navigator.pop(context);
+              },
+            ),
+          ),
+          body: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                child: OnboardingProgressBar(
+                  currentStep: _currentStep + 1,
+                  totalSteps: 3,
+                ),
+              ),
+              Expanded(
+                child: PageView(
+                  controller: _pageController,
+                  physics: const NeverScrollableScrollPhysics(), // Disable swipe
+                  onPageChanged: (idx) => setState(() => _currentStep = idx),
+                  children: [
+                    _buildStep1(),
+                    _buildStep2(),
+                    _buildStep3(),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-            child: OnboardingProgressBar(
-              currentStep: _currentStep + 1,
-              totalSteps: 3,
-            ),
+        if (_isLoading || _isLoadingSkills)
+          Container(
+            color: Colors.black.withOpacity(0.3),
+            child: const Center(child: CircularProgressIndicator()),
           ),
-          Expanded(
-            child: PageView(
-              controller: _pageController,
-              physics: const NeverScrollableScrollPhysics(), // Disable swipe
-              onPageChanged: (idx) => setState(() => _currentStep = idx),
-              children: [
-                _buildStep1(),
-                _buildStep2(),
-                _buildStep3(),
-              ],
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 

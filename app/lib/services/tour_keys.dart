@@ -13,6 +13,7 @@ class TourKeys {
   static final GlobalKey helperProfileArea = GlobalKey();
   static final GlobalKey helperSwitchHost = GlobalKey();
   static final GlobalKey helperJobComplete = GlobalKey();
+  static final GlobalKey helperShareOption = GlobalKey();
 
   // Host Keys
   static final GlobalKey hostMarketSection = GlobalKey();
@@ -24,6 +25,7 @@ class TourKeys {
   static final GlobalKey hostProjectsTabs = GlobalKey();
   static final GlobalKey hostOpenPosts = GlobalKey();
   static final GlobalKey hostJobComplete = GlobalKey();
+  static final GlobalKey hostJobActions = GlobalKey();
   static final GlobalKey hostProfileArea = GlobalKey();
   static final GlobalKey hostSwitchHelper = GlobalKey();
   

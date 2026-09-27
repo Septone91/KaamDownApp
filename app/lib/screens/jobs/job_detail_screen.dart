@@ -12,6 +12,11 @@ import 'package:app/screens/dashboard/user_reviews_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:app/screens/dashboard_screen.dart';
+import 'package:app/utils/share_utils.dart';
+import 'package:app/widgets/share_qr_dialog.dart';
+import 'package:app/widgets/guest_blur_overlay.dart';
+import 'package:app/screens/landing_screen.dart';
+import 'package:app/widgets/qr_code_widget.dart';
 
 class JobDetailScreen extends StatelessWidget {
   final String jobId;
@@ -26,6 +31,7 @@ class JobDetailScreen extends StatelessWidget {
     );
     final authProvider = Provider.of<AuthProvider>(context);
     final String uid = authProvider.user?.uid ?? '';
+    final bool isGuest = !authProvider.isAuthenticated;
 
     return StreamBuilder<DocumentSnapshot>(
       stream: db.collection('jobs').doc(jobId).snapshots(),
@@ -50,6 +56,73 @@ class JobDetailScreen extends StatelessWidget {
             data['clientReviewStatus'] != 'completed' &&
             data['contractorReviewStatus'] != 'completed';
 
+        List<Widget> appBarActions = [];
+        
+        if (data['status'] == 'open' && data['isPrivate'] != true) {
+          appBarActions.add(
+            IconButton(
+              icon: const Icon(Icons.qr_code, color: Colors.blueAccent),
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (ctx) => ShareQrDialog(
+                    title: 'Share Job Post',
+                    description: 'Let others scan this code to view the job details and apply.',
+                    url: ShareUtils.generateJobUrl(jobId),
+                  ),
+                );
+              },
+            ),
+          );
+        }
+
+        if (showActions) {
+          appBarActions.addAll([
+            IconButton(
+              icon: const Icon(Icons.edit, color: Colors.blueAccent),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CreateJobPostScreen(
+                      existingJobId: jobId,
+                      existingJobData: data,
+                    ),
+                  ),
+                );
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete, color: Colors.redAccent),
+              onPressed: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Delete Job'),
+                    content: const Text('Are you sure you want to delete this job? This action cannot be undone.'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirm == true) {
+                  await db.collection('jobs').doc(jobId).delete();
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                  }
+                }
+              },
+            ),
+          ]);
+        }
+
         return Scaffold(
           backgroundColor: const Color(0xFFF8F9FA),
           appBar: AppBar(
@@ -57,52 +130,7 @@ class JobDetailScreen extends StatelessWidget {
             elevation: 0,
             backgroundColor: Colors.white,
             foregroundColor: Colors.black87,
-            actions: showActions
-                ? [
-                    IconButton(
-                      icon: const Icon(Icons.edit, color: Colors.blueAccent),
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => CreateJobPostScreen(
-                              existingJobId: jobId,
-                              existingJobData: data,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete, color: Colors.redAccent),
-                      onPressed: () async {
-                        final confirm = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Delete Job'),
-                            content: const Text('Are you sure you want to delete this job? This action cannot be undone.'),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Cancel'),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Delete', style: TextStyle(color: Colors.red)),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirm == true) {
-                          await db.collection('jobs').doc(jobId).delete();
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                          }
-                        }
-                      },
-                    ),
-                  ]
-                : null,
+            actions: appBarActions.isNotEmpty ? appBarActions : null,
           ),
           bottomNavigationBar: (data['status'] == 'active' &&
                   (uid == data['clientId'] || uid == data['assignedContractorId']))
@@ -115,6 +143,60 @@ class JobDetailScreen extends StatelessWidget {
               : null,
           body: CustomScrollView(
             slivers: [
+              if (data['status'] == 'completed')
+                SliverToBoxAdapter(
+                  child: Container(
+                    margin: const EdgeInsets.only(left: 16, right: 16, top: 16),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.blue.shade200),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.check_circle_outline, color: Colors.blue.shade700),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'This job has been completed.',
+                            style: TextStyle(
+                              color: Colors.blue.shade900,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (data['status'] != 'open' && data['status'] != 'completed' && uid != data['clientId'] && uid != data['assignedContractorId'] && uid != data['invitedContractorId'])
+                SliverToBoxAdapter(
+                  child: Container(
+                    margin: const EdgeInsets.only(left: 16, right: 16, top: 16),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.amber.shade200),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.info_outline, color: Colors.amber.shade800),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'This job is no longer available in the open market.',
+                            style: TextStyle(
+                              color: Colors.amber.shade900,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               if (photoUrls.isNotEmpty)
                 SliverToBoxAdapter(
                   child: SizedBox(
@@ -253,50 +335,53 @@ class JobDetailScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 16),
                           // Location Row
-                          Builder(
-                            builder: (context) {
-                              String locationText = "${data['city'] ?? ''}, ${data['state'] ?? ''} ${data['zip'] ?? ''}";
-                              String distanceText = 'LOCATION';
-                              
-                              final jobLat = (data['latitude'] as num?)?.toDouble();
-                              final jobLng = (data['longitude'] as num?)?.toDouble();
-                              if (authProvider.latitude != null && authProvider.longitude != null && jobLat != null && jobLng != null) {
-                                final double distanceInMeters = Geolocator.distanceBetween(
-                                  authProvider.latitude!,
-                                  authProvider.longitude!,
-                                  jobLat,
-                                  jobLng,
+                          GuestBlurOverlay(
+                            isGuest: isGuest,
+                            child: Builder(
+                              builder: (context) {
+                                String locationText = "${data['city'] ?? ''}, ${data['state'] ?? ''} ${data['zip'] ?? ''}";
+                                String distanceText = 'LOCATION';
+                                
+                                final jobLat = (data['latitude'] as num?)?.toDouble();
+                                final jobLng = (data['longitude'] as num?)?.toDouble();
+                                if (authProvider.latitude != null && authProvider.longitude != null && jobLat != null && jobLng != null) {
+                                  final double distanceInMeters = Geolocator.distanceBetween(
+                                    authProvider.latitude!,
+                                    authProvider.longitude!,
+                                    jobLat,
+                                    jobLng,
+                                  );
+                                  final double distanceInMiles = distanceInMeters / 1609.34;
+                                  distanceText = 'LOCATION · ${distanceInMiles.toStringAsFixed(1)} MILES AWAY';
+                                }
+                                return Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: Colors.green.shade50,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(Icons.location_on_outlined, color: Colors.green.shade700, size: 20),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(distanceText, style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            locationText,
+                                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 );
-                                final double distanceInMiles = distanceInMeters / 1609.34;
-                                distanceText = 'LOCATION · ${distanceInMiles.toStringAsFixed(1)} MILES AWAY';
                               }
-                              return Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(
-                                      color: Colors.green.shade50,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(Icons.location_on_outlined, color: Colors.green.shade700, size: 20),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(distanceText, style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          locationText,
-                                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              );
-                            }
+                            ),
                           ),
                           const SizedBox(height: 24),
                           // Categories
@@ -532,29 +617,32 @@ class JobDetailScreen extends StatelessWidget {
                     const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Divider()),
 
                     // Description
-                    Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF4F6F0),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Description',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF2C3E50)
+                    GuestBlurOverlay(
+                      isGuest: isGuest,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF4F6F0),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Description',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF2C3E50)
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            data['description'] ?? 'No description provided.',
-                            style: TextStyle(fontSize: 16, height: 1.5, color: Colors.grey.shade600),
-                          ),
-                        ],
+                            const SizedBox(height: 12),
+                            Text(
+                              data['description'] ?? 'No description provided.',
+                              style: TextStyle(fontSize: 16, height: 1.5, color: Colors.grey.shade600),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ]),
@@ -665,9 +753,28 @@ class JobDetailScreen extends StatelessWidget {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.all(24.0),
-                    child: uid == data['clientId']
-                        ? _buildApplicationsList(context, db, jobId)
-                        : _buildApplyButton(context, db, uid, jobId, data),
+                    child: isGuest 
+                      ? ElevatedButton(
+                          onPressed: () {
+                            Navigator.pushAndRemoveUntil(
+                              context,
+                              MaterialPageRoute(builder: (_) => const LandingScreen()),
+                              (route) => false,
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Theme.of(context).primaryColor,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.fromHeight(56),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          child: const Text('Sign Up to Apply', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        )
+                      : (uid == data['clientId']
+                          ? _buildApplicationsList(context, db, jobId)
+                          : _buildApplyButton(context, db, uid, jobId, data)),
                   ),
                 ),
             ],
@@ -974,6 +1081,9 @@ class JobDetailScreen extends StatelessWidget {
                                   helperId: userDoc.id,
                                   helperData:
                                       userDoc.data() as Map<String, dynamic>,
+                                  jobId: jobId,
+                                  applications: snapshot.data!.docs,
+                                  currentAppIndex: index,
                                 ),
                               ),
                             );
@@ -1012,25 +1122,85 @@ class JobDetailScreen extends StatelessWidget {
         final hasApplied = snapshot.hasData && snapshot.data!.exists;
 
         if (hasApplied) {
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            decoration: BoxDecoration(
-              color: Colors.green.shade50,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.green.shade200),
-            ),
-            child: const Center(
-              child: Text(
-                '✓ You have applied for this job',
-                style: TextStyle(
-                  fontSize: 18,
-                  color: Colors.green,
-                  fontWeight: FontWeight.bold,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                decoration: BoxDecoration(
+                  color: Colors.green.shade50,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.green.shade200),
+                ),
+                child: const Center(
+                  child: Text(
+                    '✓ You have applied for this job',
+                    style: TextStyle(
+                      fontSize: 18,
+                      color: Colors.green,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () async {
+                  // Withdraw application
+                  await db
+                      .collection('jobs')
+                      .doc(jobId)
+                      .collection('applications')
+                      .doc(uid)
+                      .delete();
+                  await db.collection('jobs').doc(jobId).update({
+                    'appliedContractorIds': FieldValue.arrayRemove([uid]),
+                  });
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red,
+                  side: const BorderSide(color: Colors.red),
+                  minimumSize: const Size.fromHeight(50),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text('Withdraw Application', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ],
           );
+        }
+
+        final authProvider = Provider.of<AuthProvider>(
+          context,
+          listen: false,
+        );
+        final preferredGender = jobData['preferredGender'] as String?;
+        final helperGender = authProvider.gender;
+
+        if (preferredGender != null && preferredGender != 'Either') {
+          if (helperGender != null && helperGender != preferredGender) {
+            return Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.red.shade200),
+              ),
+              child: Center(
+                child: Text(
+                  'This job requires a $preferredGender helper',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    color: Colors.red,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            );
+          }
         }
 
         return ElevatedButton(

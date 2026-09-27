@@ -26,13 +26,19 @@ service cloud.firestore {
 
     // Users Collection
     match /users/{userId} {
-      allow read: if isAuthenticated();
+      allow read: if true;
       allow create, delete: if isOwner(userId) || isAdmin();
       // Allow users to update their own profile, or admins.
-      // Also allow others to update ONLY the review ratings when submitting a review.
+      // Also allow authenticated users to update review-related fields when submitting a review.
       allow update: if isOwner(userId) || isAdmin() || (
-        isAuthenticated() && isActiveUser() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clientRating', 'clientReviewCount', 'contractorRating', 'contractorReviewCount'])
+        isAuthenticated() && 
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'contractorReviewCount', 
+          'contractorRating', 
+          'clientReviewCount', 
+          'clientRating', 
+          'flaggedForCollusion'
+        ])
       );
       
       // Notifications Subcollection
@@ -44,7 +50,7 @@ service cloud.firestore {
 
     // Jobs Collection
     match /jobs/{jobId} {
-      allow read: if isAuthenticated();
+      allow read: if true;
       // Allow creation if user is authenticated and sets themselves as clientId
       allow create: if isAuthenticated() && request.resource.data.clientId == request.auth.uid && isActiveUser();
       
@@ -71,8 +77,11 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow create, delete: if isOwner(contractorId) || isAdmin();
       allow update: if isOwner(contractorId) || isAdmin() || (
-        isAuthenticated() && isActiveUser() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clientRating', 'clientReviewCount', 'contractorRating', 'contractorReviewCount'])
+        isAuthenticated() && 
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'contractorReviewCount', 
+          'contractorRating'
+        ])
       );
     }
     
@@ -89,9 +98,15 @@ service cloud.firestore {
 
     // Reviews Collection
     match /reviews/{reviewId} {
-      allow read: if isAuthenticated();
+      allow read: if true;
       allow create: if isAuthenticated() && request.resource.data.reviewerId == request.auth.uid && isActiveUser();
       allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.reviewerId == request.auth.uid);
+    }
+
+    // App Config Collection
+    match /app_config/{documentId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // Reports Collection

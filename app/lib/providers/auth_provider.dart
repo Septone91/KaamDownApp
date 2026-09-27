@@ -92,6 +92,30 @@ class AuthProvider extends ChangeNotifier {
     } else {
       _activeMode = null;
       _isAdmin = false;
+      _profileCompleted = false;
+      _name = null;
+      _city = null;
+      _state = null;
+      _zip = null;
+      _latitude = null;
+      _longitude = null;
+      _profileImageUrl = null;
+      _helperProfileCompleted = false;
+      _bio = null;
+      _skills = [];
+      _portfolioUrls = [];
+      _isAvailable = false;
+      _isFacebookVerified = false;
+      _facebookUrl = null;
+      _gender = null;
+      _languages = [];
+      _clientRating = 0.0;
+      _clientReviewCount = 0;
+      _contractorRating = 0.0;
+      _contractorReviewCount = 0;
+      _payType = null;
+      _payRate = null;
+      _payRange = null;
     }
     notifyListeners();
   }
@@ -164,7 +188,8 @@ class AuthProvider extends ChangeNotifier {
           .collection('users')
           .where('email', isEqualTo: email)
           .limit(1)
-          .get();
+          .get()
+          .timeout(const Duration(seconds: 5));
       return querySnapshot.docs.isNotEmpty;
     } catch (e) {
       // If we can't check due to rules or offline, we just return false
@@ -205,6 +230,99 @@ class AuthProvider extends ChangeNotifier {
     } catch (e) {
       throw Exception(e.toString());
     }
+  }
+
+  Future<void> signUpAndCompleteProfile({
+    required String email,
+    required String password,
+    required String role,
+    required String name,
+    required String city,
+    required String state,
+    required String zip,
+    required bool isFacebookVerified,
+    required String facebookUrl,
+  }) async {
+    try {
+      double? lat;
+      double? lng;
+      try {
+        final loc = await LocationUtils.validateAndGeocodeAddress(
+          city: city,
+          state: state,
+          zip: zip,
+        );
+        lat = loc.latitude;
+        lng = loc.longitude;
+      } catch (e) {
+        throw Exception(e.toString().replaceAll('Exception: ', ''));
+      }
+
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      _firestore.collection('users').doc(credential.user!.uid).set({
+        'email': email,
+        'activeMode': role,
+        'name': name,
+        'city': city,
+        'state': state,
+        'zip': zip,
+        if (lat != null) 'latitude': lat,
+        if (lng != null) 'longitude': lng,
+        'isFacebookVerified': isFacebookVerified,
+        'facebookUrl': facebookUrl,
+        'profileCompleted': true, // All users have completed this step
+        'helperProfileCompleted': false,
+        'isAvailable': false,
+        'clientRating': 0.0,
+        'clientReviewCount': 0,
+        'contractorRating': 0.0,
+        'contractorReviewCount': 0,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      _activeMode = role;
+      _name = name;
+      _city = city;
+      _state = state;
+      _zip = zip;
+      if (lat != null) _latitude = lat;
+      if (lng != null) _longitude = lng;
+      _isFacebookVerified = isFacebookVerified;
+      _facebookUrl = facebookUrl;
+      _profileCompleted = true;
+      _helperProfileCompleted = false;
+      _isAvailable = false;
+      notifyListeners();
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> createFirestoreProfileIfMissing(String role) async {
+    if (_user == null) return;
+    
+    _firestore.collection('users').doc(_user!.uid).set({
+      'email': _user!.email ?? '',
+      'activeMode': role,
+      'profileCompleted': false,
+      'helperProfileCompleted': false,
+      'isAvailable': false,
+      'clientRating': 0.0,
+      'clientReviewCount': 0,
+      'contractorRating': 0.0,
+      'contractorReviewCount': 0,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    _activeMode = role;
+    _profileCompleted = false;
+    _helperProfileCompleted = false;
+    _isAvailable = false;
+    notifyListeners();
   }
 
   Future<void> signInWithFacebook(String initialMode) async {
@@ -565,18 +683,9 @@ class AuthProvider extends ChangeNotifier {
         await _user!.reauthenticateWithCredential(credential);
       }
 
-      // 2. Delete available_contractors document (if any)
-      try {
-        await _firestore.collection('available_contractors').doc(uid).delete();
-      } catch (_) {}
-
-      // 3. Delete user document
-      try {
-        await _firestore.collection('users').doc(uid).delete();
-      } catch (_) {}
-
-      // 4. Delete Auth user
-      await _user!.delete();
+      // 2. Call Cloud Function to delete
+      final callable = FirebaseFunctions.instance.httpsCallable('deleteAccount');
+      await callable.call();
 
       // Sign out and clear local state
       try {

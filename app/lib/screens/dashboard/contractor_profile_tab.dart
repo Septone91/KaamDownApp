@@ -13,6 +13,8 @@ import 'package:showcaseview/showcaseview.dart';
 import 'package:app/services/tour_keys.dart';
 import 'package:app/l10n/app_localizations.dart';
 import 'package:app/providers/language_provider.dart';
+import 'package:app/services/version_service.dart';
+import 'package:app/widgets/version_history_modal.dart';
 
 class ContractorProfileTab extends StatefulWidget {
   const ContractorProfileTab({super.key});
@@ -653,6 +655,28 @@ class _ContractorProfileTabState extends State<ContractorProfileTab> {
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
               onTap: () {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpSupportScreen()));
+              },
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.info_outline, color: Colors.grey.shade700),
+              ),
+              title: Text('Version v${VersionService.currentVersion} (Build ${VersionService.currentBuild})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) => const VersionHistoryModal(),
+                );
               },
             ),
             const SizedBox(height: 16),

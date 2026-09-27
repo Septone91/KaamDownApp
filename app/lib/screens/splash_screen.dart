@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+import 'package:app/services/version_service.dart';
+import 'package:app/widgets/update_dialog.dart';
 
 class SplashScreen extends StatefulWidget {
   final VoidCallback onFinish;
@@ -37,9 +39,29 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
             'assets/lottie/Splash_60FPS.json',
             controller: _controller,
             onLoaded: (composition) {
-              _controller
-                ..duration = composition.duration
-                ..forward().whenComplete(() => widget.onFinish());
+              _controller.duration = composition.duration;
+              _controller.forward().whenComplete(() async {
+                final status = await VersionService.checkForUpdate();
+                if (!mounted) return;
+                
+                if (status == VersionStatus.forceUpdate) {
+                  showDialog(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (context) => const UpdateDialog(isMandatory: true),
+                  );
+                } else if (status == VersionStatus.softUpdate) {
+                  showDialog(
+                    context: context,
+                    barrierDismissible: true,
+                    builder: (context) => const UpdateDialog(isMandatory: false),
+                  ).then((_) {
+                    if (mounted) widget.onFinish();
+                  });
+                } else {
+                  widget.onFinish();
+                }
+              });
             },
           ),
         ),

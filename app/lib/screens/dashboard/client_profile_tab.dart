@@ -11,6 +11,8 @@ import 'package:showcaseview/showcaseview.dart';
 import 'package:app/services/tour_keys.dart';
 import 'package:app/l10n/app_localizations.dart';
 import 'package:app/providers/language_provider.dart';
+import 'package:app/services/version_service.dart';
+import 'package:app/widgets/version_history_modal.dart';
 
 class ClientProfileTab extends StatefulWidget {
   const ClientProfileTab({super.key});
@@ -538,6 +540,19 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const HelpSupportScreen()),
+                );
+              },
+            ),
+            _buildActionItem(
+              context,
+              icon: Icons.info_outline,
+              title: 'Version v${VersionService.currentVersion} (Build ${VersionService.currentBuild})',
+              onTap: () {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) => const VersionHistoryModal(),
                 );
               },
             ),

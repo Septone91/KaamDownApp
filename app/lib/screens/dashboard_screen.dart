@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:app/screens/dashboard/notifications_screen.dart';
 
+import 'package:app/main.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/dashboard/contractor_market_tab.dart';
 import 'package:app/screens/dashboard/contractor_projects_tab.dart';
@@ -16,6 +17,8 @@ import 'package:app/services/tour_keys.dart';
 import 'package:app/screens/mock_active_job_screen.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:app/l10n/app_localizations.dart';
+import 'package:app/utils/share_utils.dart';
+import 'package:app/widgets/share_qr_dialog.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -70,6 +73,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ShowCaseWidget.of(TourKeys.getDashboardContext!()!).startShowCase([
                 TourKeys.helperMarketSection,
                 TourKeys.helperJobCard,
+                TourKeys.helperShareOption,
                 TourKeys.helperAvailableToggle,
               ]);
             }
@@ -141,8 +145,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // Step 10 of Helper Tour: Transition to Mock Active Job Screen
       Navigator.push(context, MaterialPageRoute(builder: (_) => const MockActiveJobScreen(isForHost: false)));
     } else if (key == TourKeys.hostOpenPosts) {
-      // Transition to Mock Active Job Screen for Host
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const MockActiveJobScreen(isForHost: true)));
+      // Transition to Mock Active Job Screen for Host (Open State first)
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const MockActiveJobScreen(isForHost: true, isOpenState: true)));
     } else if (key == TourKeys.helperProfileArea) {
       if (TourKeys.helperSwitchHost.currentContext != null) {
         Scrollable.ensureVisible(TourKeys.helperSwitchHost.currentContext!, duration: const Duration(milliseconds: 400));
@@ -361,9 +365,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
               style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2),
             ),
             actions: [
+              if (!isClient && _currentIndex == 0)
+                Showcase(
+                  key: TourKeys.helperShareOption,
+                  title: 'Share Your Profile',
+                  description: 'You can Share your Digital ID with others via URL or QR Code.',
+                  child: IconButton(
+                    icon: const Icon(Icons.qr_code),
+                    onPressed: () {
+                      final userId = authProvider.user?.uid ?? '';
+                      if (userId.isEmpty) return;
+                      
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => ShareQrDialog(
+                        title: 'Share Your Profile',
+                        description: 'Let clients scan this code to view your profile and invite you to jobs directly.',
+                        url: ShareUtils.generateUserUrl(userId),
+                      ),
+                    );
+                  },
+                ),
+              ),
               IconButton(
                 icon: const Icon(Icons.logout),
-                onPressed: () => authProvider.signOut(),
+                onPressed: () async {
+                  await authProvider.signOut();
+                  if (context.mounted) {
+                    Navigator.popUntil(context, (route) => route.isFirst);
+                  }
+                },
               ),
             ],
           ),

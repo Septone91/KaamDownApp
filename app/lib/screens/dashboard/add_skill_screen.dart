@@ -12,7 +12,13 @@ class AddSkillScreen extends StatefulWidget {
 
 class _AddSkillScreenState extends State<AddSkillScreen> {
   final List<String> _selectedSkills = [];
+  final Map<String, ExpansionTileController> _controllers = {};
   bool _isLoading = false;
+
+  ExpansionTileController _getController(String category) {
+    _controllers.putIfAbsent(category, () => ExpansionTileController());
+    return _controllers[category]!;
+  }
 
   @override
   void initState() {
@@ -131,6 +137,16 @@ class _AddSkillScreenState extends State<AddSkillScreen> {
                       child: Theme(
                         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                         child: ExpansionTile(
+                          controller: _getController(category.key),
+                          onExpansionChanged: (isExpanded) {
+                            if (isExpanded) {
+                              for (final otherCat in _controllers.keys) {
+                                if (otherCat != category.key && _controllers[otherCat]?.isExpanded == true) {
+                                  _controllers[otherCat]?.collapse();
+                                }
+                              }
+                            }
+                          },
                           leading: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(

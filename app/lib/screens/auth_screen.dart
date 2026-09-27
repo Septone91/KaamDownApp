@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
 import 'package:app/screens/legal_agreements_screen.dart';
+import 'package:app/screens/registration_details_screen.dart';
 import 'package:app/widgets/onboarding_progress_bar.dart';
 import 'package:app/l10n/app_localizations.dart';
 
@@ -122,24 +123,17 @@ class _AuthScreenState extends State<AuthScreen> {
         );
 
         if (agreed == true && mounted) {
-          setState(() => _isLoading = true);
-          try {
-            await authProvider.signUpWithEmail(
-              _emailController.text,
-              _passwordController.text,
-              widget.role,
-            );
-            if (mounted) {
-              Navigator.of(context).popUntil((route) => route.isFirst);
-            }
-          } catch (e) {
-            setState(() => _isLoading = false);
-            if (e.toString().contains('email-already-in-use')) {
-              _showEmailInUseDialog(e.toString());
-            } else {
-              rethrow; // Pass down to the outer catch block
-            }
-          }
+          setState(() => _isLoading = false);
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => RegistrationDetailsScreen(
+                email: _emailController.text,
+                password: _passwordController.text,
+                role: widget.role,
+              ),
+            ),
+          );
         }
       }
     } catch (e) {

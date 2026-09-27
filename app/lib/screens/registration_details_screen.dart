@@ -5,7 +5,16 @@ import 'package:app/providers/auth_provider.dart';
 import 'package:app/widgets/onboarding_progress_bar.dart';
 
 class RegistrationDetailsScreen extends StatefulWidget {
-  const RegistrationDetailsScreen({super.key});
+  final String? email;
+  final String? password;
+  final String? role;
+
+  const RegistrationDetailsScreen({
+    super.key,
+    this.email,
+    this.password,
+    this.role,
+  });
 
   @override
   State<RegistrationDetailsScreen> createState() =>
@@ -48,14 +57,32 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
 
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      await authProvider.updateProfileDetails(
-        name: _nameController.text.trim(),
-        city: _cityController.text.trim(),
-        state: _selectedState!,
-        zip: _zipController.text.trim(),
-        isFacebookVerified: true,
-        facebookUrl: isContractor ? '' : _facebookController.text.trim(),
-      );
+      
+      if (widget.email != null && widget.password != null && widget.role != null) {
+        await authProvider.signUpAndCompleteProfile(
+          email: widget.email!,
+          password: widget.password!,
+          role: widget.role!,
+          name: _nameController.text.trim(),
+          city: _cityController.text.trim(),
+          state: _selectedState!,
+          zip: _zipController.text.trim(),
+          isFacebookVerified: true,
+          facebookUrl: isContractor ? '' : _facebookController.text.trim(),
+        );
+        if (mounted) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
+      } else {
+        await authProvider.updateProfileDetails(
+          name: _nameController.text.trim(),
+          city: _cityController.text.trim(),
+          state: _selectedState!,
+          zip: _zipController.text.trim(),
+          isFacebookVerified: true,
+          facebookUrl: isContractor ? '' : _facebookController.text.trim(),
+        );
+      }
       // Navigation is automatically handled by AuthWrapper in main.dart
       // when `profileCompleted` flips to true!
     } catch (e) {
@@ -82,8 +109,15 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
         title: Text(isContractor ? 'User Profile' : 'Complete Profile'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            Provider.of<AuthProvider>(context, listen: false).signOut();
+          onPressed: () async {
+            if (widget.email != null) {
+              Navigator.pop(context);
+            } else {
+              await Provider.of<AuthProvider>(context, listen: false).signOut();
+              if (context.mounted) {
+                Navigator.popUntil(context, (route) => route.isFirst);
+              }
+            }
           },
         ),
       ),
@@ -194,8 +228,15 @@ class _RegistrationDetailsScreenState extends State<RegistrationDetailsScreen> {
               ),
               const SizedBox(height: 16),
               TextButton(
-                onPressed: () {
-                  Provider.of<AuthProvider>(context, listen: false).signOut();
+                onPressed: () async {
+                  if (widget.email != null) {
+                    Navigator.pop(context);
+                  } else {
+                    await Provider.of<AuthProvider>(context, listen: false).signOut();
+                    if (context.mounted) {
+                      Navigator.popUntil(context, (route) => route.isFirst);
+                    }
+                  }
                 },
                 child: const Text('Go Back'),
               ),

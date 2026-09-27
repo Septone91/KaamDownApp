@@ -32,7 +32,12 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.logout, color: Colors.white),
-            onPressed: () => Provider.of<AuthProvider>(context, listen: false).signOut(),
+            onPressed: () async {
+              await Provider.of<AuthProvider>(context, listen: false).signOut();
+              if (context.mounted) {
+                Navigator.popUntil(context, (route) => route.isFirst);
+              }
+            },
           ),
         ],
       ),

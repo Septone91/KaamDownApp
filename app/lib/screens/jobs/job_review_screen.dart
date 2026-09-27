@@ -118,17 +118,13 @@ class _JobReviewScreenState extends State<JobReviewScreen> {
       await db.runTransaction((transaction) async {
         // 1. PERFORM ALL READS
         final jobDoc = await transaction.get(jobRef);
-        if (!jobDoc.exists) return;
-
         final userRef = db.collection('users').doc(revieweeId);
         final userDoc = await transaction.get(userRef);
+        
+        final availableRef = db.collection('available_contractors').doc(revieweeId);
+        final availableDoc = await transaction.get(availableRef);
 
-        DocumentSnapshot<Map<String, dynamic>>? availableDoc;
-        DocumentReference<Map<String, dynamic>>? availableRef;
-        if (widget.isClient && userDoc.exists && userDoc.data()?['isAvailable'] == true) {
-          availableRef = db.collection('available_contractors').doc(revieweeId);
-          availableDoc = await transaction.get(availableRef);
-        }
+        if (!jobDoc.exists) return;
 
         // 2. PERFORM ALL CALCULATIONS
         final currentData = jobDoc.data()!;
@@ -139,23 +135,39 @@ class _JobReviewScreenState extends State<JobReviewScreen> {
           updateData['status'] = 'completed';
           updateData['isReviewed'] = true;
         }
+        
+        transaction.update(jobRef, updateData);
 
-        final String reviewCountField = widget.isClient ? 'contractorReviewCount' : 'clientReviewCount';
-        final String averageRatingField = widget.isClient ? 'contractorRating' : 'clientRating';
+        // Check pairwise throttling
+        final reviewerReviews = await db.collection('reviews')
+            .where('reviewerId', isEqualTo: reviewerId)
+            .where('revieweeId', isEqualTo: revieweeId)
+            .get();
 
-        double newAvg = 0.0;
-        int newCount = 0;
-        if (userDoc.exists) {
-          final userData = userDoc.data()!;
-          final currentCount = (userData[reviewCountField] as num?)?.toInt() ?? 0;
-          final currentAvg = (userData[averageRatingField] as num?)?.toDouble() ?? 0.0;
+        bool isCollusion = reviewerReviews.size > 2;
 
-          newCount = currentCount + 1;
-          newAvg = ((currentAvg * currentCount) + reviewAvg) / newCount;
+        if (isCollusion) {
+          if (userDoc.exists) {
+            transaction.update(userRef, {
+              'flaggedForCollusion': true,
+            });
+          }
         }
 
-        // 3. PERFORM ALL WRITES
-        transaction.update(jobRef, updateData);
+        final reviewCountField = widget.isClient ? 'contractorReviewCount' : 'clientReviewCount';
+        final averageRatingField = widget.isClient ? 'contractorRating' : 'clientRating';
+
+        final allReviews = await db.collection('reviews')
+            .where('revieweeId', isEqualTo: revieweeId)
+            .where('isClientReviewingContractor', isEqualTo: widget.isClient)
+            .get();
+
+        int newCount = allReviews.size;
+        double totalScore = 0.0;
+        for (var doc in allReviews.docs) {
+          totalScore += (doc.data()['averageRating'] as num?)?.toDouble() ?? 0.0;
+        }
+        double newAvg = newCount > 0 ? totalScore / newCount : 0.0;
 
         if (userDoc.exists) {
           transaction.update(userRef, {
@@ -163,14 +175,15 @@ class _JobReviewScreenState extends State<JobReviewScreen> {
             averageRatingField: newAvg,
           });
         }
-
-        if (availableDoc != null && availableDoc.exists && availableRef != null) {
+        
+        if (availableDoc.exists && widget.isClient) {
           transaction.update(availableRef, {
             reviewCountField: newCount,
             averageRatingField: newAvg,
           });
         }
       });
+
 
       if (mounted) {
         Navigator.pushReplacement(

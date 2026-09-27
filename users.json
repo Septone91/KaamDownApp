@@ -1,0 +1,52 @@
+{"users": [
+{
+  "localId": "4Nua0I1MFtfPOHZGrdOc7NYBWVb2",
+  "email": "host@test.com",
+  "emailVerified": false,
+  "passwordHash": "pRpYdZhAOqD8e/LvHgfZeq7WlvX314akLeA/8XXh1O4Ced1eovETR9/UJavcOJNx/TRgFW24f1Y83/uG315k0g==",
+  "salt": "aWh6LiiVyk0T7g==",
+  "lastSignedInAt": "1790530029935",
+  "createdAt": "1790473815540",
+  "providerUserInfo": []
+},
+{
+  "localId": "PvrOrEHwCYfvCCuuhAdy2eAkhvP2",
+  "email": "help@test.com",
+  "emailVerified": false,
+  "passwordHash": "GYpA0AW3cjll0oXk47qInByBiZaCG4aKy+0G4C0UVyCanrEPP6F0itCYyiMYAEKhWi6egZ5cprruAaPWOFbDOw==",
+  "salt": "Lbi7VpH3o2e6qw==",
+  "lastSignedInAt": "1790530310184",
+  "createdAt": "1790474775135",
+  "providerUserInfo": []
+},
+{
+  "localId": "gOTMSDaMloZKEbpexh0Iz9dMMdY2",
+  "email": "admin@kaamdown.com",
+  "emailVerified": false,
+  "passwordHash": "Hyfv6UPNULr3riCwL0mnlbQE8ShoKxI4QP81HukGgIcrMJ2N4RlPurcHPmFlQSzx0suGe4G9fd3I9SoawGjPJg==",
+  "salt": "+vWWx+ka2LhjKg==",
+  "lastSignedInAt": "1790479850185",
+  "createdAt": "1778709467744",
+  "customAttributes": "{\"admin\":true}",
+  "providerUserInfo": []
+},
+{
+  "localId": "toGtuQl3cFbZnr4uwzeZ7ZHugif1",
+  "email": "help2@test.com",
+  "emailVerified": false,
+  "passwordHash": "6b+1+rGnyMFb49epDxKg4Z+tdhfYNt9Tay3fX4q6b+VLY2aGTtSoGgB6kKlt1aOVgGWyMhhVPfWLJKm8HXcOSg==",
+  "salt": "bGKl9JIC9XhktA==",
+  "lastSignedInAt": "1790530056875",
+  "createdAt": "1790480268889",
+  "providerUserInfo": []
+},
+{
+  "localId": "vJKfl70eoZaNWX6xRxGPS2U7B1Y2",
+  "email": "host2@test.com",
+  "emailVerified": false,
+  "passwordHash": "boyu2/cWLMVCxLqB7PX3LrNa4JBAv+sSUybxjzcl+18RDE+AksWbE5sDlf01UMWQ7vx9dZc7Cx0G1fCm/7EJYQ==",
+  "salt": "dL8smrv2PZK7Kw==",
+  "lastSignedInAt": "1790480235438",
+  "createdAt": "1790474326579",
+  "providerUserInfo": []
+}]}
