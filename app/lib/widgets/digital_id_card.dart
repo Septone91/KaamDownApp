@@ -37,6 +37,7 @@ class DigitalIdCard extends StatelessWidget {
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const Text(
                           'KAAM DOWN',
@@ -47,7 +48,7 @@ class DigitalIdCard extends StatelessWidget {
                             color: Color(0xFF2D3142),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(height: 24),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -128,49 +129,16 @@ class DigitalIdCard extends StatelessWidget {
                   ),
                   // Right side: QR Code
                   Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Stack(
-                        alignment: Alignment.topRight,
-                        clipBehavior: Clip.none,
-                        children: [
-                          Container(
-                            margin: const EdgeInsets.only(top: 8, right: 8),
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: QrCodeWidget(url: url, size: 80),
-                          ),
-                          Positioned(
-                            top: 0,
-                            right: 0,
-                            child: Material(
-                              color: Colors.white,
-                              shape: const CircleBorder(),
-                              elevation: 2,
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () {
-                                  Clipboard.setData(ClipboardData(text: url));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('URL copied to clipboard')),
-                                  );
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.all(6.0),
-                                  child: Icon(
-                                    Icons.copy,
-                                    size: 16,
-                                    color: Theme.of(context).primaryColor,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: QrCodeWidget(url: url, size: 80),
                       ),
                     ],
                   ),
@@ -179,20 +147,38 @@ class DigitalIdCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             // URL at bottom
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    url,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF9094A6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.grey.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      url,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF9094A6),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    icon: Icon(Icons.copy, size: 16, color: Theme.of(context).primaryColor),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: url));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('URL copied to clipboard!')),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ],
         ),

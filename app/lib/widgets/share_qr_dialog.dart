@@ -68,8 +68,10 @@ class ShareQrDialog extends StatelessWidget {
                 child: customCard != null 
                     ? Builder(
                         builder: (context) {
-                          final cardWidth = MediaQuery.of(context).size.height * 0.55;
-                          final cardHeight = cardWidth / 1.586;
+                          // The height of the card becomes its visual width when rotated.
+                          // We want the visual width to span about 80% of the screen width.
+                          final cardHeight = MediaQuery.of(context).size.width * 0.8;
+                          final cardWidth = cardHeight * 1.586;
                           return RotatedBox(
                             quarterTurns: 1,
                             child: SizedBox(
@@ -89,34 +91,6 @@ class ShareQrDialog extends StatelessWidget {
                         ),
                       ),
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.grey.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    url,
-                    style: const TextStyle(fontSize: 12),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.copy, size: 18),
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: url));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('URL copied to clipboard!')),
-                    );
-                  },
-                ),
-              ],
             ),
           ),
           const SizedBox(height: 16),
