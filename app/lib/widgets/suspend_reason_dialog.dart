@@ -11,10 +11,12 @@ class SuspendReasonDialog extends StatefulWidget {
 
 class _SuspendReasonDialogState extends State<SuspendReasonDialog> {
   final _reasonController = TextEditingController();
+  final _remediationController = TextEditingController();
 
   @override
   void dispose() {
     _reasonController.dispose();
+    _remediationController.dispose();
     super.dispose();
   }
 
@@ -22,21 +24,34 @@ class _SuspendReasonDialogState extends State<SuspendReasonDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text('Suspend ${widget.targetName}'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Please provide a reason for this suspension:'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _reasonController,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              hintText: 'e.g. Violation of terms, spam, etc.',
-              border: OutlineInputBorder(),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Please provide a description of the suspension:'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _reasonController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'e.g. Violation of terms, spam, etc.',
+                border: OutlineInputBorder(),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            const Text('Remediation Steps (How can they fix this?):'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _remediationController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'e.g. Please update your profile picture and contact support.',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
@@ -46,13 +61,23 @@ class _SuspendReasonDialogState extends State<SuspendReasonDialog> {
         ElevatedButton(
           onPressed: () {
             final reason = _reasonController.text.trim();
+            final remediation = _remediationController.text.trim();
             if (reason.isEmpty) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Reason is required to suspend.')),
+                const SnackBar(content: Text('Description is required.')),
               );
               return;
             }
-            Navigator.pop(context, reason);
+            if (remediation.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Remediation steps are required.')),
+              );
+              return;
+            }
+            Navigator.pop(context, {
+              'reason': reason,
+              'remediation': remediation,
+            });
           },
           style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
           child: const Text('Suspend', style: TextStyle(color: Colors.white)),

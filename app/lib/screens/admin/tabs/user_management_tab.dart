@@ -16,6 +16,13 @@ class _UserManagementTabState extends State<UserManagementTab> {
   String _statusFilter = "All";
   int _currentPage = 0;
   final int _itemsPerPage = 10;
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,14 +34,28 @@ class _UserManagementTabState extends State<UserManagementTab> {
           child: Column(
             children: [
               TextField(
+                controller: _searchController,
                 decoration: InputDecoration(
                   hintText: 'Search by Name or Email',
                   prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {
+                              _searchQuery = "";
+                              _currentPage = 0;
+                            });
+                          },
+                        )
+                      : null,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                   filled: true,
                   fillColor: Colors.white,
                 ),
-                onChanged: (value) => setState(() {
+                textInputAction: TextInputAction.search,
+                onSubmitted: (value) => setState(() {
                   _searchQuery = value.toLowerCase();
                   _currentPage = 0;
                 }),
@@ -281,12 +302,12 @@ class _UserManagementTabState extends State<UserManagementTab> {
                   onTap: () async {
                     Navigator.pop(bottomSheetContext);
                     if (!isSuspended) {
-                      final reason = await showDialog<String>(
+                      final result = await showDialog<Map<String, String>>(
                         context: context,
                         builder: (ctx) => SuspendReasonDialog(targetName: name),
                       );
-                      if (reason == null) return; // Cancelled
-                      await _updateUserStatus(userId, 'suspended', reason: reason);
+                      if (result == null) return; // Cancelled
+                      await _updateUserStatus(userId, 'suspended', reason: result['reason'], remediation: result['remediation']);
                     } else {
                       await _updateUserStatus(userId, 'active');
                     }
@@ -300,7 +321,7 @@ class _UserManagementTabState extends State<UserManagementTab> {
     );
   }
 
-  Future<void> _updateUserStatus(String userId, String newStatus, {String? reason}) async {
+  Future<void> _updateUserStatus(String userId, String newStatus, {String? reason, String? remediation}) async {
     try {
       final isSuspended = newStatus == 'suspended';
       final callable = FirebaseFunctions.instance.httpsCallable('suspendUser');
@@ -315,9 +336,24 @@ class _UserManagementTabState extends State<UserManagementTab> {
       };
       if (isSuspended && reason != null) {
         updates['suspensionReason'] = reason;
+        if (remediation != null) {
+          updates['suspensionRemediation'] = remediation;
+        }
       }
       
       await FirebaseFirestore.instance.collection('users').doc(userId).update(updates);
+      
+      if (isSuspended) {
+        await FirebaseFirestore.instance.collection('users').doc(userId).collection('notifications').add({
+          'title': 'Account Suspended',
+          'message': 'Your account has been suspended. Tap for details.',
+          'type': 'suspension',
+          'reason': reason,
+          'remediation': remediation,
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('User status updated to $newStatus')));

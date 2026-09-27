@@ -61,7 +61,7 @@ class _ReportDialogState extends State<ReportDialog> {
         'details': _detailsController.text.trim(),
         'reporterId': reporterId,
         'reporterEmail': reporterEmail,
-        'status': 'pending',
+        'status': 'new',
         'createdAt': FieldValue.serverTimestamp(),
       });
 

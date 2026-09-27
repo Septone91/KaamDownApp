@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:app/widgets/suspend_reason_dialog.dart';
+import 'package:app/screens/jobs/job_detail_screen.dart';
+import 'package:app/screens/dashboard/helper_detail_screen.dart';
 
 class ReportDetailsScreen extends StatefulWidget {
   final String reportId;
@@ -52,14 +54,16 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
       return;
     }
 
-    final reason = await showDialog<String>(
+    final result = await showDialog<Map<String, String>>(
       context: context,
       builder: (ctx) => SuspendReasonDialog(
         targetName: targetType == 'job' ? 'Job' : 'User',
       ),
     );
     
-    if (reason == null) return; // Cancelled
+    if (result == null) return; // Cancelled
+    final reason = result['reason']!;
+    final remediation = result['remediation']!;
 
     setState(() => _isLoading = true);
     try {
@@ -72,12 +76,34 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
         await FirebaseFirestore.instance.collection('users').doc(targetId).update({
           'status': 'suspended',
           'suspensionReason': reason,
+          'suspensionRemediation': remediation,
+        });
+        
+        await FirebaseFirestore.instance.collection('users').doc(targetId).collection('notifications').add({
+          'title': 'Account Suspended',
+          'message': 'Your account has been suspended. Tap for details.',
+          'type': 'suspension',
+          'reason': reason,
+          'remediation': remediation,
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
         });
       } else {
         String collectionName = targetType == 'job' ? 'jobs' : 'users';
         await FirebaseFirestore.instance.collection(collectionName).doc(targetId).update({
           'status': 'suspended',
           'suspensionReason': reason,
+          'suspensionRemediation': remediation,
+        });
+      }
+      
+      // Update report status to suspended
+      await FirebaseFirestore.instance.collection('reports').doc(widget.reportId).update({
+        'status': 'suspended',
+      });
+      if (mounted) {
+        setState(() {
+          widget.reportData['status'] = 'suspended';
         });
       }
       
@@ -133,7 +159,7 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
                   
                   _buildSectionHeader('Target Information'),
                   _buildDetailRow('Target Type', targetType.toString().toUpperCase()),
-                  _buildDetailRow('Target ID', targetId),
+                  _buildClickableTargetRow(context, targetType, targetId),
                   const SizedBox(height: 16),
 
                   _buildSectionHeader('Reason & Details'),
@@ -212,6 +238,53 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
             child: Text(
               value,
               style: TextStyle(color: valueColor ?? Colors.black87, fontWeight: valueColor != null ? FontWeight.bold : FontWeight.normal),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClickableTargetRow(BuildContext context, String targetType, String targetId) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(
+            width: 100,
+            child: Text(
+              'Target ID',
+              style: TextStyle(fontWeight: FontWeight.w600, color: Colors.grey),
+            ),
+          ),
+          Expanded(
+            child: InkWell(
+              onTap: () {
+                if (targetType == 'job') {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => JobDetailScreen(jobId: targetId),
+                    ),
+                  );
+                } else if (targetType == 'user') {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => HelperDetailScreen(helperId: targetId),
+                    ),
+                  );
+                }
+              },
+              child: Text(
+                targetId,
+                style: const TextStyle(
+                  color: Colors.blue,
+                  fontWeight: FontWeight.bold,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
             ),
           ),
         ],
