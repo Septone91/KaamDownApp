@@ -296,6 +296,64 @@ class _UserManagementTabState extends State<UserManagementTab> {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile view coming soon')));
                   },
                 ),
+                if (userData['profileImageUrl'] != null && userData['profileImageUrl'].toString().isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.hide_image, color: Colors.orange),
+                    title: const Text('Delete Profile Picture', style: TextStyle(color: Colors.orange)),
+                    onTap: () async {
+                      Navigator.pop(bottomSheetContext);
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Delete Profile Picture'),
+                          content: const Text('Are you sure you want to delete this user\'s profile picture?'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('Cancel'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirm == true) {
+                        await FirebaseFirestore.instance.collection('users').doc(userId).update({'profileImageUrl': FieldValue.delete()});
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile picture deleted')));
+                      }
+                    },
+                  ),
+                if (userData['portfolioUrls'] != null && (userData['portfolioUrls'] as List).isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.delete_sweep, color: Colors.orange),
+                    title: const Text('Delete All Portfolio Images', style: TextStyle(color: Colors.orange)),
+                    onTap: () async {
+                      Navigator.pop(bottomSheetContext);
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Delete Portfolios'),
+                          content: const Text('Are you sure you want to delete ALL portfolio images for this user?'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('Cancel'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirm == true) {
+                        await FirebaseFirestore.instance.collection('users').doc(userId).update({'portfolioUrls': []});
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Portfolios deleted')));
+                      }
+                    },
+                  ),
                 ListTile(
                   leading: Icon(isSuspended ? Icons.restore : Icons.block, color: isSuspended ? Colors.green : Colors.red),
                   title: Text(isSuspended ? 'Restore Account' : 'Suspend Account', style: TextStyle(color: isSuspended ? Colors.green : Colors.red)),
@@ -334,10 +392,13 @@ class _UserManagementTabState extends State<UserManagementTab> {
       final updates = <String, dynamic>{
         'status': newStatus,
       };
-      if (isSuspended && reason != null) {
-        updates['suspensionReason'] = reason;
-        if (remediation != null) {
-          updates['suspensionRemediation'] = remediation;
+      if (isSuspended) {
+        updates['isAvailable'] = false; // Turn off availability when suspended
+        if (reason != null) {
+          updates['suspensionReason'] = reason;
+          if (remediation != null) {
+            updates['suspensionRemediation'] = remediation;
+          }
         }
       }
       

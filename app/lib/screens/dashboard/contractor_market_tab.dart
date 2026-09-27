@@ -258,6 +258,13 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
   }
 
   void _handleAvailabilityToggle(bool val, AuthProvider authProvider) {
+    if (val && authProvider.status == 'suspended') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your account is suspended. You cannot turn on availability until the issue is resolved.')),
+      );
+      return;
+    }
+
     if (!val) {
       authProvider.toggleAvailability(false);
       return;

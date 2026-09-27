@@ -59,7 +59,41 @@ class JobDetailScreen extends StatelessWidget {
 
         List<Widget> appBarActions = [];
         
-        if (uid != null && uid != data['clientId']) {
+        if (authProvider.isAdmin) {
+          appBarActions.add(
+            IconButton(
+              tooltip: 'Admin Delete Job',
+              icon: const Icon(Icons.delete_forever, color: Colors.redAccent),
+              onPressed: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Admin Delete Job'),
+                    content: const Text('Are you sure you want to completely delete this job?'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirm == true) {
+                  await db.collection('jobs').doc(jobId).delete();
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                  }
+                }
+              },
+            ),
+          );
+        }
+
+        if (uid != '' && uid != data['clientId']) {
           appBarActions.add(
             PopupMenuButton<String>(
               onSelected: (value) {
@@ -240,18 +274,59 @@ class JobDetailScreen extends StatelessWidget {
                         final isNetwork = url.startsWith('http');
                         return Container(
                           color: Colors.grey.shade200,
-                          child: isNetwork
-                              ? Image.network(
-                                  url,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_not_supported, color: Colors.grey, size: 50)),
-                                )
-                              : Image.file(
-                                  File(url),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_not_supported, color: Colors.grey, size: 50)),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              isNetwork
+                                  ? Image.network(
+                                      url,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_not_supported, color: Colors.grey, size: 50)),
+                                    )
+                                  : Image.file(
+                                      File(url),
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_not_supported, color: Colors.grey, size: 50)),
+                                    ),
+                              if (authProvider.isAdmin)
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: Container(
+                                    decoration: const BoxDecoration(
+                                      color: Colors.black54,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: IconButton(
+                                      icon: const Icon(Icons.delete, color: Colors.white),
+                                      onPressed: () async {
+                                        final confirm = await showDialog<bool>(
+                                          context: context,
+                                          builder: (ctx) => AlertDialog(
+                                            title: const Text('Delete Photo'),
+                                            content: const Text('Are you sure you want to delete this photo?'),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(ctx, false),
+                                                child: const Text('Cancel'),
+                                              ),
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(ctx, true),
+                                                child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        if (confirm == true) {
+                                          photoUrls.removeAt(index);
+                                          await db.collection('jobs').doc(jobId).update({'photoUrls': photoUrls});
+                                        }
+                                      },
+                                    ),
+                                  ),
                                 ),
-                        );
+                            ],
+                          ),
                       },
                     ),
                   ),
