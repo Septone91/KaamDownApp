@@ -54,12 +54,6 @@ class ShareQrDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              description,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.grey),
-            ),
-            const SizedBox(height: 16),
             GestureDetector(
               onLongPress: () => _copyQrCodeImage(context),
               child: Tooltip(
@@ -94,21 +88,10 @@ class ShareQrDialog extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: () {
-                ShareUtils.shareUrl(url, subject: title);
-              },
-              icon: const Icon(Icons.share),
-              label: const Text('Share via App'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).primaryColor,
-                foregroundColor: Colors.white,
-              ),
-            ),
           ],
         ),
       ),
+      actionsAlignment: MainAxisAlignment.center,
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
