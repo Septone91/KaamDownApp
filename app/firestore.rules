@@ -111,7 +111,7 @@ service cloud.firestore {
 
     // Reports Collection
     match /reports/{reportId} {
-      allow create: if isAuthenticated() && isActiveUser();
+      allow create: if (isAuthenticated() && isActiveUser()) || isAdmin();
       allow read, delete: if isAdmin();
       allow update: if isAdmin() || (
         isAuthenticated() &&
