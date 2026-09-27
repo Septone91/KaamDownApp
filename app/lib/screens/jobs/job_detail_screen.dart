@@ -14,6 +14,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:app/screens/dashboard_screen.dart';
 import 'package:app/utils/share_utils.dart';
 import 'package:app/widgets/share_qr_dialog.dart';
+import 'package:app/widgets/report_dialog.dart';
 import 'package:app/widgets/guest_blur_overlay.dart';
 import 'package:app/screens/landing_screen.dart';
 import 'package:app/widgets/qr_code_widget.dart';
@@ -57,6 +58,37 @@ class JobDetailScreen extends StatelessWidget {
             data['contractorReviewStatus'] != 'completed';
 
         List<Widget> appBarActions = [];
+        
+        if (uid != null && uid != data['clientId']) {
+          appBarActions.add(
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'report') {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => ReportDialog(
+                      targetType: 'job',
+                      targetId: jobId,
+                      targetName: data['title'] ?? 'Job Posting',
+                    ),
+                  );
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'report',
+                  child: Row(
+                    children: [
+                      Icon(Icons.flag, color: Colors.red, size: 20),
+                      SizedBox(width: 8),
+                      Text('Report Job', style: TextStyle(color: Colors.red)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
         
         if (data['status'] == 'open' && data['isPrivate'] != true) {
           appBarActions.add(
