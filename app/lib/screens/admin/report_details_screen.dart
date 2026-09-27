@@ -260,7 +260,7 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
           ),
           Expanded(
             child: InkWell(
-              onTap: () {
+              onTap: () async {
                 if (targetType == 'job') {
                   Navigator.push(
                     context,
@@ -269,12 +269,31 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
                     ),
                   );
                 } else if (targetType == 'user') {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => HelperDetailScreen(helperId: targetId),
-                    ),
-                  );
+                  try {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Loading user profile...')),
+                    );
+                    final userDoc = await FirebaseFirestore.instance.collection('users').doc(targetId).get();
+                    if (!userDoc.exists) throw Exception('User not found');
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => HelperDetailScreen(
+                            helperId: targetId,
+                            helperData: userDoc.data() as Map<String, dynamic>,
+                          ),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Error loading user: $e')),
+                      );
+                    }
+                  }
                 }
               },
               child: Text(
