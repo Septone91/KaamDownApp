@@ -27,6 +27,7 @@ class DigitalIdCard extends StatelessWidget {
         ),
         padding: const EdgeInsets.all(16),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Left side
             Expanded(

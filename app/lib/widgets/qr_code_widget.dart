@@ -18,11 +18,15 @@ class QrCodeWidget extends StatelessWidget {
     return Container(
       color: backgroundColor,
       padding: const EdgeInsets.all(16.0),
-      child: QrImageView(
-        data: url,
-        version: QrVersions.auto,
-        size: size,
-        backgroundColor: backgroundColor,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: QrImageView(
+          data: url,
+          version: QrVersions.auto,
+          size: size,
+          backgroundColor: backgroundColor,
+        ),
       ),
     );
   }
