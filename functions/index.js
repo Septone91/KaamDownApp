@@ -1,15 +1,9 @@
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
-const crypto = require("crypto");
 const { beforeUserCreated } = require("firebase-functions/v2/identity");
+const { hashIdentifier, calculateRating } = require("./domain");
 
 admin.initializeApp();
-
-const TOMBSTONE_SALT = process.env.TOMBSTONE_SALT || "fallback_salt_for_kaamdown";
-
-function hashIdentifier(value) {
-  return crypto.createHmac('sha256', TOMBSTONE_SALT).update(value.toLowerCase().trim()).digest('hex');
-}
 
 exports.makeAdmin = functions.https.onCall(async (data, context) => {
   if (!context.auth || context.auth.token.admin !== true) {
@@ -240,12 +234,11 @@ exports.aggregateReview = functions.firestore
       const currentCount = userData[reviewCountField] || 0;
       const currentAvg = userData[averageRatingField] || 0.0;
 
-      const newCount = currentCount + 1;
-      const newAvg = ((currentAvg * currentCount) + reviewAvg) / newCount;
+      const updatedRating = calculateRating(currentAvg, currentCount, reviewAvg);
 
       transaction.update(userRef, {
-        [reviewCountField]: newCount,
-        [averageRatingField]: newAvg,
+        [reviewCountField]: updatedRating.count,
+        [averageRatingField]: updatedRating.average,
       });
 
       // Update available_contractors if applicable
@@ -254,8 +247,8 @@ exports.aggregateReview = functions.firestore
         const availableDoc = await transaction.get(availableRef);
         if (availableDoc.exists) {
           transaction.update(availableRef, {
-            [reviewCountField]: newCount,
-            [averageRatingField]: newAvg,
+            [reviewCountField]: updatedRating.count,
+            [averageRatingField]: updatedRating.average,
           });
         }
       }
