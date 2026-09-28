@@ -138,24 +138,34 @@ exports.suspendUser = functions.https.onCall(async (data, context) => {
     const userSnap = await db.collection("users").doc(targetUid).get();
     const userData = userSnap.data();
     
-    if (isSuspended && userData) {
+    if (userData) {
       const email = userData.email;
       const phone = userData.phone;
       
       const batch = db.batch();
-      if (email) {
-        batch.set(db.collection('banned_identifiers').doc(hashIdentifier(email)), {
-          bannedAt: admin.firestore.FieldValue.serverTimestamp(),
-          reason: 'admin_suspended',
-          originalUid: targetUid
-        });
-      }
-      if (phone) {
-        batch.set(db.collection('banned_identifiers').doc(hashIdentifier(phone)), {
-          bannedAt: admin.firestore.FieldValue.serverTimestamp(),
-          reason: 'admin_suspended',
-          originalUid: targetUid
-        });
+      if (isSuspended) {
+        if (email) {
+          batch.set(db.collection('banned_identifiers').doc(hashIdentifier(email)), {
+            bannedAt: admin.firestore.FieldValue.serverTimestamp(),
+            reason: 'admin_suspended',
+            originalUid: targetUid
+          });
+        }
+        if (phone) {
+          batch.set(db.collection('banned_identifiers').doc(hashIdentifier(phone)), {
+            bannedAt: admin.firestore.FieldValue.serverTimestamp(),
+            reason: 'admin_suspended',
+            originalUid: targetUid
+          });
+        }
+      } else {
+        // Untombstone: Remove identifiers from banned list when restoring
+        if (email) {
+          batch.delete(db.collection('banned_identifiers').doc(hashIdentifier(email)));
+        }
+        if (phone) {
+          batch.delete(db.collection('banned_identifiers').doc(hashIdentifier(phone)));
+        }
       }
       await batch.commit();
     }
