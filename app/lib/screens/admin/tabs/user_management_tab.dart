@@ -14,6 +14,7 @@ class _UserManagementTabState extends State<UserManagementTab> {
   String _searchQuery = "";
   String _roleFilter = "All";
   String _statusFilter = "All";
+  bool _collusionFilter = false;
   int _currentPage = 0;
   final int _itemsPerPage = 10;
   final TextEditingController _searchController = TextEditingController();
@@ -104,14 +105,29 @@ class _UserManagementTabState extends State<UserManagementTab> {
                     ),
                   ),
                 ],
-              )
+              ),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                title: const Text('Only show users flagged for collusion', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                value: _collusionFilter,
+                activeColor: Colors.red,
+                checkColor: Colors.white,
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                onChanged: (value) {
+                  setState(() {
+                    _collusionFilter = value ?? false;
+                    _currentPage = 0;
+                  });
+                },
+              ),
             ],
           ),
         ),
         
         // Results List
         Expanded(
-          child: (_searchQuery.isEmpty && _roleFilter == 'All' && _statusFilter == 'All')
+          child: (_searchQuery.isEmpty && _roleFilter == 'All' && _statusFilter == 'All' && !_collusionFilter)
               ? const Center(child: Text('Enter a search query or select a filter to view users.', style: TextStyle(color: Colors.grey, fontSize: 16)))
               : StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance.collection('users').orderBy('createdAt', descending: true).snapshots(),
@@ -134,7 +150,10 @@ class _UserManagementTabState extends State<UserManagementTab> {
                 // Status match
                 bool matchesStatus = _statusFilter == 'All' || status == _statusFilter;
 
-                return matchesSearch && matchesRole && matchesStatus;
+                // Collusion match
+                bool matchesCollusion = !_collusionFilter || data['flaggedForCollusion'] == true;
+
+                return matchesSearch && matchesRole && matchesStatus && matchesCollusion;
               }).toList();
 
               if (docs.isEmpty) {
