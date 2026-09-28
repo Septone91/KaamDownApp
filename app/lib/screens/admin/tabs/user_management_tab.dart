@@ -373,6 +373,42 @@ class _UserManagementTabState extends State<UserManagementTab> {
                       }
                     },
                   ),
+                if (!isSuspended)
+                  ListTile(
+                    leading: const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                    title: const Text('Issue Warning / Temporary Lockout', style: TextStyle(color: Colors.orange)),
+                    onTap: () async {
+                      Navigator.pop(bottomSheetContext);
+                      final result = await showDialog<String>(
+                        context: context,
+                        builder: (ctx) {
+                          String warnMsg = '';
+                          return AlertDialog(
+                            title: const Text('Issue Warning'),
+                            content: TextField(
+                              decoration: const InputDecoration(labelText: 'Warning Message', hintText: 'Enter reason for warning/lockout'),
+                              onChanged: (v) => warnMsg = v,
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx, null), child: const Text('Cancel')),
+                              TextButton(onPressed: () => Navigator.pop(ctx, warnMsg), child: const Text('Issue Warning', style: TextStyle(color: Colors.orange))),
+                            ],
+                          );
+                        },
+                      );
+                      if (result != null && result.isNotEmpty) {
+                        await FirebaseFirestore.instance.collection('users').doc(userId).update({'isAvailable': false});
+                        await FirebaseFirestore.instance.collection('users').doc(userId).collection('notifications').add({
+                          'title': 'Account Warning & Temporary Lockout',
+                          'message': result,
+                          'type': 'warning',
+                          'createdAt': FieldValue.serverTimestamp(),
+                          'read': false,
+                        });
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Warning issued and availability disabled.')));
+                      }
+                    },
+                  ),
                 ListTile(
                   leading: Icon(isSuspended ? Icons.restore : Icons.block, color: isSuspended ? Colors.green : Colors.red),
                   title: Text(isSuspended ? 'Restore Account' : 'Suspend Account', style: TextStyle(color: isSuspended ? Colors.green : Colors.red)),

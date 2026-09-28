@@ -60,6 +60,47 @@ class JobDetailScreen extends StatelessWidget {
         List<Widget> appBarActions = [];
         
         if (authProvider.isAdmin) {
+          if (data['status'] == 'paused') {
+            appBarActions.add(
+              IconButton(
+                tooltip: 'Admin Unsuspend Job',
+                icon: const Icon(Icons.play_circle_outline, color: Colors.green),
+                onPressed: () async {
+                  await db.collection('jobs').doc(jobId).update({'status': 'open'});
+                },
+              ),
+            );
+          } else {
+            appBarActions.add(
+              IconButton(
+                tooltip: 'Admin Suspend Job',
+                icon: const Icon(Icons.pause_circle_outline, color: Colors.orange),
+                onPressed: () async {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Admin Suspend Job'),
+                      content: const Text('Are you sure you want to suspend this job? It will be put in a paused state and removed from the open market.'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Suspend', style: TextStyle(color: Colors.orange)),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirm == true) {
+                    await db.collection('jobs').doc(jobId).update({'status': 'paused'});
+                  }
+                },
+              ),
+            );
+          }
+
           appBarActions.add(
             IconButton(
               tooltip: 'Admin Delete Job',
