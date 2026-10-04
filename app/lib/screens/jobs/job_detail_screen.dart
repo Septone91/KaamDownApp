@@ -368,6 +368,7 @@ class JobDetailScreen extends StatelessWidget {
                                 ),
                             ],
                           ),
+                        );
                       },
                     ),
                   ),
