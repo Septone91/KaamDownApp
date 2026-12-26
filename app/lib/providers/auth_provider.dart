@@ -26,6 +26,7 @@ class AuthProvider extends ChangeNotifier {
   double? _latitude;
   double? _longitude;
   String? _profileImageUrl;
+  String? _status;
 
   bool _helperProfileCompleted = false;
   String? _bio;
@@ -58,6 +59,7 @@ class AuthProvider extends ChangeNotifier {
   double? get latitude => _latitude;
   double? get longitude => _longitude;
   String? get profileImageUrl => _profileImageUrl;
+  String? get status => _status;
 
   bool get helperProfileCompleted => _helperProfileCompleted;
   String? get bio => _bio;
@@ -100,6 +102,7 @@ class AuthProvider extends ChangeNotifier {
       _latitude = null;
       _longitude = null;
       _profileImageUrl = null;
+      _status = null;
       _helperProfileCompleted = false;
       _bio = null;
       _skills = [];
@@ -135,6 +138,7 @@ class AuthProvider extends ChangeNotifier {
           _latitude = (data['latitude'] as num?)?.toDouble();
           _longitude = (data['longitude'] as num?)?.toDouble();
           _profileImageUrl = data['profileImageUrl'] as String?;
+          _status = data['status'] as String?;
 
           _helperProfileCompleted = data['helperProfileCompleted'] ?? false;
           _bio = data['bio'] as String?;
@@ -601,6 +605,11 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> toggleAvailability(bool isAvailable, {String? payType, String? payRate, String? payRange}) async {
     if (_user == null) return;
+    
+    if (_status == 'suspended') {
+      throw Exception('Account is suspended. You cannot turn on availability until the issue is resolved.');
+    }
+
     try {
       final Map<String, dynamic> updates = {
         'isAvailable': isAvailable,

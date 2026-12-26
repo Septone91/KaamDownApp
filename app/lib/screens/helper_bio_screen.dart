@@ -13,12 +13,11 @@ class HelperBioScreen extends StatefulWidget {
 
 class _HelperBioScreenState extends State<HelperBioScreen> {
   final _bioController = TextEditingController();
-  final _otherLanguageController = TextEditingController();
   bool _isLoading = false;
   final _facebookController = TextEditingController();
 
   String? _selectedGender;
-  final List<String> _languageOptions = ['English', 'Bangla', 'Hindi', 'Urdu', 'Other'];
+  final List<String> _languageOptions = ['English', 'Bangla', 'Hindi', 'Urdu'];
   final List<String> _selectedLanguages = [];
 
   @override
@@ -36,7 +35,6 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
   @override
   void dispose() {
     _bioController.dispose();
-    _otherLanguageController.dispose();
     _facebookController.dispose();
     super.dispose();
   }
@@ -73,18 +71,6 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
     }
 
     List<String> finalLanguages = List.from(_selectedLanguages);
-    if (finalLanguages.contains('Other')) {
-      finalLanguages.remove('Other');
-      final otherLang = _otherLanguageController.text.trim();
-      if (otherLang.isNotEmpty) {
-        finalLanguages.add(otherLang);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please specify the other language.')),
-        );
-        return;
-      }
-    }
 
     setState(() => _isLoading = true);
 
@@ -203,16 +189,6 @@ class _HelperBioScreenState extends State<HelperBioScreen> {
                 contentPadding: EdgeInsets.zero,
               );
             }).toList(),
-            if (_selectedLanguages.contains('Other'))
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0, left: 32.0),
-                child: TextField(
-                  controller: _otherLanguageController,
-                  decoration: const InputDecoration(
-                    hintText: 'Please specify',
-                  ),
-                ),
-              ),
             if (Provider.of<AuthProvider>(context).facebookUrl == null || Provider.of<AuthProvider>(context).facebookUrl!.isEmpty) ...[
               const SizedBox(height: 32),
               const Text(

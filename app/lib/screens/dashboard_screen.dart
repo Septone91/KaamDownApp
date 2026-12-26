@@ -19,6 +19,7 @@ import 'package:showcaseview/showcaseview.dart';
 import 'package:app/l10n/app_localizations.dart';
 import 'package:app/utils/share_utils.dart';
 import 'package:app/widgets/share_qr_dialog.dart';
+import 'package:app/widgets/digital_id_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -382,6 +383,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         title: 'Share Your Profile',
                         description: 'Let clients scan this code to view your profile and invite you to jobs directly.',
                         url: ShareUtils.generateUserUrl(userId),
+                        customCard: DigitalIdCard(
+                          url: ShareUtils.generateUserUrl(userId),
+                          name: authProvider.name ?? 'Helper',
+                          profileImageUrl: authProvider.profileImageUrl,
+                          reviewsCount: authProvider.contractorReviewCount,
+                          rating: authProvider.contractorRating,
+                        ),
                       ),
                     );
                   },

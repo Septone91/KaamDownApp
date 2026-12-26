@@ -138,6 +138,11 @@ class NotificationsScreen extends StatelessWidget {
                             label = 'Private Invite (Helper)';
                             icon = Icons.star;
                             break;
+                          case 'suspension':
+                            color = Colors.red;
+                            label = 'Account Suspended';
+                            icon = Icons.block;
+                            break;
                           default:
                             return const SizedBox.shrink();
                         }
@@ -177,7 +182,7 @@ class NotificationsScreen extends StatelessWidget {
                           await doc.reference.update({'dismissed': true});
                         },
                         child: ListTile(
-                          tileColor: isRead ? null : Colors.blue.shade50,
+                          tileColor: type == 'suspension' ? Colors.red.withOpacity(0.1) : (isRead ? null : Colors.blue.shade50),
                         leading: Icon(
                           isRead ? Icons.notifications_none : Icons.notifications_active,
                           color: isRead ? Colors.grey : Colors.blue,
@@ -207,6 +212,61 @@ class NotificationsScreen extends StatelessWidget {
                       onTap: () async {
                         if (!isRead) {
                           await doc.reference.update({'read': true});
+                        }
+
+                        if (type == 'suspension') {
+                          final reason = data['reason'] ?? 'Violation of terms';
+                          final remediation = data['remediation'] ?? 'Please contact support.';
+                          if (context.mounted) {
+                            showDialog(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Account Suspended', style: TextStyle(color: Colors.red)),
+                                content: SingleChildScrollView(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text('Reason:', style: TextStyle(fontWeight: FontWeight.bold)),
+                                      const SizedBox(height: 4),
+                                      Text(reason),
+                                      const SizedBox(height: 16),
+                                      const Text('Remediation Steps:', style: TextStyle(fontWeight: FontWeight.bold)),
+                                      const SizedBox(height: 4),
+                                      Text(remediation),
+                                    ],
+                                  ),
+                                ),
+                                actions: [
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      ElevatedButton(
+                                        onPressed: () async {
+                                          Navigator.pop(ctx);
+                                          await db.collection('users').doc(uid).update({'status': 'pending'});
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account status moved to Pending for review.')));
+                                          }
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.green,
+                                          padding: const EdgeInsets.symmetric(vertical: 12),
+                                        ),
+                                        child: const Text('Issue has been fixed', style: TextStyle(color: Colors.white, fontSize: 16)),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(ctx),
+                                        child: const Text('Close'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+                          return;
                         }
 
                         String? targetMode;

@@ -126,8 +126,8 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
           final preferredLanguages = (data['preferredLanguages'] as List<dynamic>?)?.cast<String>();
           final helperLanguages = authProvider.languages;
           if (preferredLanguages != null && preferredLanguages.isNotEmpty) {
-            // If the host requested specific languages, the helper must speak ALL of them
-            final hasMatch = preferredLanguages.every((lang) => helperLanguages.contains(lang));
+            // If the host requested specific languages, the helper must speak AT LEAST ONE of them
+            final hasMatch = preferredLanguages.any((lang) => helperLanguages.contains(lang));
             if (!hasMatch) {
               continue;
             }
@@ -258,6 +258,13 @@ class _ContractorMarketTabState extends State<ContractorMarketTab> {
   }
 
   void _handleAvailabilityToggle(bool val, AuthProvider authProvider) {
+    if (val && authProvider.status == 'suspended') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your account is suspended. You cannot turn on availability until the issue is resolved.')),
+      );
+      return;
+    }
+
     if (!val) {
       authProvider.toggleAvailability(false);
       return;

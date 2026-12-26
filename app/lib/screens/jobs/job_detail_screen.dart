@@ -14,6 +14,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:app/screens/dashboard_screen.dart';
 import 'package:app/utils/share_utils.dart';
 import 'package:app/widgets/share_qr_dialog.dart';
+import 'package:app/widgets/report_dialog.dart';
 import 'package:app/widgets/guest_blur_overlay.dart';
 import 'package:app/screens/landing_screen.dart';
 import 'package:app/widgets/qr_code_widget.dart';
@@ -57,6 +58,112 @@ class JobDetailScreen extends StatelessWidget {
             data['contractorReviewStatus'] != 'completed';
 
         List<Widget> appBarActions = [];
+        
+        if (authProvider.isAdmin) {
+          if (data['status'] == 'paused') {
+            appBarActions.add(
+              IconButton(
+                tooltip: 'Admin Unsuspend Job',
+                icon: const Icon(Icons.play_circle_outline, color: Colors.green),
+                onPressed: () async {
+                  await db.collection('jobs').doc(jobId).update({'status': 'open'});
+                },
+              ),
+            );
+          } else {
+            appBarActions.add(
+              IconButton(
+                tooltip: 'Admin Suspend Job',
+                icon: const Icon(Icons.pause_circle_outline, color: Colors.orange),
+                onPressed: () async {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Admin Suspend Job'),
+                      content: const Text('Are you sure you want to suspend this job? It will be put in a paused state and removed from the open market.'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Suspend', style: TextStyle(color: Colors.orange)),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirm == true) {
+                    await db.collection('jobs').doc(jobId).update({'status': 'paused'});
+                  }
+                },
+              ),
+            );
+          }
+
+          appBarActions.add(
+            IconButton(
+              tooltip: 'Admin Delete Job',
+              icon: const Icon(Icons.delete_forever, color: Colors.redAccent),
+              onPressed: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Admin Delete Job'),
+                    content: const Text('Are you sure you want to completely delete this job?'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirm == true) {
+                  await db.collection('jobs').doc(jobId).delete();
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                  }
+                }
+              },
+            ),
+          );
+        }
+
+        if (uid != '' && uid != data['clientId']) {
+          appBarActions.add(
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'report') {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => ReportDialog(
+                      targetType: 'job',
+                      targetId: jobId,
+                      targetName: data['title'] ?? 'Job Posting',
+                    ),
+                  );
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'report',
+                  child: Row(
+                    children: [
+                      Icon(Icons.flag, color: Colors.red, size: 20),
+                      SizedBox(width: 8),
+                      Text('Report Job', style: TextStyle(color: Colors.red)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
         
         if (data['status'] == 'open' && data['isPrivate'] != true) {
           appBarActions.add(
@@ -208,17 +315,59 @@ class JobDetailScreen extends StatelessWidget {
                         final isNetwork = url.startsWith('http');
                         return Container(
                           color: Colors.grey.shade200,
-                          child: isNetwork
-                              ? Image.network(
-                                  url,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_not_supported, color: Colors.grey, size: 50)),
-                                )
-                              : Image.file(
-                                  File(url),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_not_supported, color: Colors.grey, size: 50)),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              isNetwork
+                                  ? Image.network(
+                                      url,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_not_supported, color: Colors.grey, size: 50)),
+                                    )
+                                  : Image.file(
+                                      File(url),
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_not_supported, color: Colors.grey, size: 50)),
+                                    ),
+                              if (authProvider.isAdmin)
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: Container(
+                                    decoration: const BoxDecoration(
+                                      color: Colors.black54,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: IconButton(
+                                      icon: const Icon(Icons.delete, color: Colors.white),
+                                      onPressed: () async {
+                                        final confirm = await showDialog<bool>(
+                                          context: context,
+                                          builder: (ctx) => AlertDialog(
+                                            title: const Text('Delete Photo'),
+                                            content: const Text('Are you sure you want to delete this photo?'),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(ctx, false),
+                                                child: const Text('Cancel'),
+                                              ),
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(ctx, true),
+                                                child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        if (confirm == true) {
+                                          photoUrls.removeAt(index);
+                                          await db.collection('jobs').doc(jobId).update({'photoUrls': photoUrls});
+                                        }
+                                      },
+                                    ),
+                                  ),
                                 ),
+                            ],
+                          ),
                         );
                       },
                     ),
@@ -664,10 +813,7 @@ class JobDetailScreen extends StatelessWidget {
                               'assignedContractorId': uid,
                             });
                             if (context.mounted) {
-                              Navigator.of(context).pushAndRemoveUntil(
-                                MaterialPageRoute(builder: (_) => const DashboardScreen()),
-                                (route) => false,
-                              );
+                              Navigator.of(context).popUntil((route) => route.isFirst);
                             }
                           },
                           style: ElevatedButton.styleFrom(
@@ -1052,10 +1198,7 @@ class JobDetailScreen extends StatelessWidget {
                                 });
                             
                             if (context.mounted) {
-                              Navigator.of(context).pushAndRemoveUntil(
-                                MaterialPageRoute(builder: (_) => const DashboardScreen()),
-                                (route) => false,
-                              );
+                              Navigator.of(context).popUntil((route) => route.isFirst);
                             }
                           },
                           style: ElevatedButton.styleFrom(

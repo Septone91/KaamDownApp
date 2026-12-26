@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:app/widgets/suspend_reason_dialog.dart';
 
 class UserManagementTab extends StatefulWidget {
   const UserManagementTab({super.key});
@@ -13,8 +14,16 @@ class _UserManagementTabState extends State<UserManagementTab> {
   String _searchQuery = "";
   String _roleFilter = "All";
   String _statusFilter = "All";
+  bool _collusionFilter = false;
   int _currentPage = 0;
   final int _itemsPerPage = 10;
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,14 +35,28 @@ class _UserManagementTabState extends State<UserManagementTab> {
           child: Column(
             children: [
               TextField(
+                controller: _searchController,
                 decoration: InputDecoration(
                   hintText: 'Search by Name or Email',
                   prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {
+                              _searchQuery = "";
+                              _currentPage = 0;
+                            });
+                          },
+                        )
+                      : null,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                   filled: true,
                   fillColor: Colors.white,
                 ),
-                onChanged: (value) => setState(() {
+                textInputAction: TextInputAction.search,
+                onSubmitted: (value) => setState(() {
                   _searchQuery = value.toLowerCase();
                   _currentPage = 0;
                 }),
@@ -82,14 +105,31 @@ class _UserManagementTabState extends State<UserManagementTab> {
                     ),
                   ),
                 ],
-              )
+              ),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                title: const Text('Only show users flagged for collusion', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                value: _collusionFilter,
+                activeColor: Colors.red,
+                checkColor: Colors.white,
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                onChanged: (value) {
+                  setState(() {
+                    _collusionFilter = value ?? false;
+                    _currentPage = 0;
+                  });
+                },
+              ),
             ],
           ),
         ),
         
         // Results List
         Expanded(
-          child: StreamBuilder<QuerySnapshot>(
+          child: (_searchQuery.isEmpty && _roleFilter == 'All' && _statusFilter == 'All' && !_collusionFilter)
+              ? const Center(child: Text('Enter a search query or select a filter to view users.', style: TextStyle(color: Colors.grey, fontSize: 16)))
+              : StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance.collection('users').orderBy('createdAt', descending: true).snapshots(),
             builder: (context, snapshot) {
               if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -110,7 +150,10 @@ class _UserManagementTabState extends State<UserManagementTab> {
                 // Status match
                 bool matchesStatus = _statusFilter == 'All' || status == _statusFilter;
 
-                return matchesSearch && matchesRole && matchesStatus;
+                // Collusion match
+                bool matchesCollusion = !_collusionFilter || data['flaggedForCollusion'] == true;
+
+                return matchesSearch && matchesRole && matchesStatus && matchesCollusion;
               }).toList();
 
               if (docs.isEmpty) {
@@ -272,12 +315,115 @@ class _UserManagementTabState extends State<UserManagementTab> {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile view coming soon')));
                   },
                 ),
+                if (userData['profileImageUrl'] != null && userData['profileImageUrl'].toString().isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.hide_image, color: Colors.orange),
+                    title: const Text('Delete Profile Picture', style: TextStyle(color: Colors.orange)),
+                    onTap: () async {
+                      Navigator.pop(bottomSheetContext);
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Delete Profile Picture'),
+                          content: const Text('Are you sure you want to delete this user\'s profile picture?'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('Cancel'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirm == true) {
+                        await FirebaseFirestore.instance.collection('users').doc(userId).update({'profileImageUrl': FieldValue.delete()});
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile picture deleted')));
+                      }
+                    },
+                  ),
+                if (userData['portfolioUrls'] != null && (userData['portfolioUrls'] as List).isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.delete_sweep, color: Colors.orange),
+                    title: const Text('Delete All Portfolio Images', style: TextStyle(color: Colors.orange)),
+                    onTap: () async {
+                      Navigator.pop(bottomSheetContext);
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Delete Portfolios'),
+                          content: const Text('Are you sure you want to delete ALL portfolio images for this user?'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('Cancel'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirm == true) {
+                        await FirebaseFirestore.instance.collection('users').doc(userId).update({'portfolioUrls': []});
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Portfolios deleted')));
+                      }
+                    },
+                  ),
+                if (!isSuspended)
+                  ListTile(
+                    leading: const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                    title: const Text('Issue Warning / Temporary Lockout', style: TextStyle(color: Colors.orange)),
+                    onTap: () async {
+                      Navigator.pop(bottomSheetContext);
+                      final result = await showDialog<String>(
+                        context: context,
+                        builder: (ctx) {
+                          String warnMsg = '';
+                          return AlertDialog(
+                            title: const Text('Issue Warning'),
+                            content: TextField(
+                              decoration: const InputDecoration(labelText: 'Warning Message', hintText: 'Enter reason for warning/lockout'),
+                              onChanged: (v) => warnMsg = v,
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx, null), child: const Text('Cancel')),
+                              TextButton(onPressed: () => Navigator.pop(ctx, warnMsg), child: const Text('Issue Warning', style: TextStyle(color: Colors.orange))),
+                            ],
+                          );
+                        },
+                      );
+                      if (result != null && result.isNotEmpty) {
+                        await FirebaseFirestore.instance.collection('users').doc(userId).update({'isAvailable': false});
+                        await FirebaseFirestore.instance.collection('users').doc(userId).collection('notifications').add({
+                          'title': 'Account Warning & Temporary Lockout',
+                          'message': result,
+                          'type': 'warning',
+                          'createdAt': FieldValue.serverTimestamp(),
+                          'read': false,
+                        });
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Warning issued and availability disabled.')));
+                      }
+                    },
+                  ),
                 ListTile(
                   leading: Icon(isSuspended ? Icons.restore : Icons.block, color: isSuspended ? Colors.green : Colors.red),
                   title: Text(isSuspended ? 'Restore Account' : 'Suspend Account', style: TextStyle(color: isSuspended ? Colors.green : Colors.red)),
                   onTap: () async {
                     Navigator.pop(bottomSheetContext);
-                    await _updateUserStatus(userId, isSuspended ? 'active' : 'suspended');
+                    if (!isSuspended) {
+                      final result = await showDialog<Map<String, String>>(
+                        context: context,
+                        builder: (ctx) => SuspendReasonDialog(targetName: name),
+                      );
+                      if (result == null) return; // Cancelled
+                      await _updateUserStatus(userId, 'suspended', reason: result['reason'], remediation: result['remediation']);
+                    } else {
+                      await _updateUserStatus(userId, 'active');
+                    }
                   },
                 ),
               ],
@@ -288,7 +434,7 @@ class _UserManagementTabState extends State<UserManagementTab> {
     );
   }
 
-  Future<void> _updateUserStatus(String userId, String newStatus) async {
+  Future<void> _updateUserStatus(String userId, String newStatus, {String? reason, String? remediation}) async {
     try {
       final isSuspended = newStatus == 'suspended';
       final callable = FirebaseFunctions.instance.httpsCallable('suspendUser');
@@ -296,6 +442,47 @@ class _UserManagementTabState extends State<UserManagementTab> {
         'userId': userId,
         'isSuspended': isSuspended,
       });
+      
+      // Update the Firestore document to reflect the change immediately in the admin view
+      final updates = <String, dynamic>{
+        'status': newStatus,
+      };
+      if (isSuspended) {
+        updates['isAvailable'] = false; // Turn off availability when suspended
+        if (reason != null) {
+          updates['suspensionReason'] = reason;
+          if (remediation != null) {
+            updates['suspensionRemediation'] = remediation;
+          }
+        }
+      }
+      
+      await FirebaseFirestore.instance.collection('users').doc(userId).update(updates);
+      
+      if (isSuspended) {
+        await FirebaseFirestore.instance.collection('users').doc(userId).collection('notifications').add({
+          'title': 'Account Suspended',
+          'message': 'Your account has been suspended. Tap for details.',
+          'type': 'suspension',
+          'reason': reason,
+          'remediation': remediation,
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        
+        // Create a report for this manual intervention
+        await FirebaseFirestore.instance.collection('reports').add({
+          'targetUid': userId,
+          'targetType': 'user',
+          'reporterUid': 'admin',
+          'reporterEmail': 'Admin Actions',
+          'reason': 'Manual Intervention',
+          'details': 'Description: ${reason ?? 'None'}\nRemediation: ${remediation ?? 'None'}',
+          'status': 'suspended',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('User status updated to $newStatus')));
       }

@@ -11,12 +11,14 @@ class ShareQrDialog extends StatelessWidget {
   final String title;
   final String description;
   final String url;
+  final Widget? customCard;
 
   ShareQrDialog({
     Key? key,
     required this.title,
     required this.description,
     required this.url,
+    this.customCard,
   }) : super(key: key);
 
   final GlobalKey _qrKey = GlobalKey();
@@ -46,75 +48,86 @@ class ShareQrDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
       title: Text(title, textAlign: TextAlign.center),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            description,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.grey),
-          ),
-          const SizedBox(height: 16),
-          GestureDetector(
-            onLongPress: () => _copyQrCodeImage(context),
-            child: Tooltip(
-              message: 'Long press to copy image',
-              child: RepaintBoundary(
-                key: _qrKey,
-                child: Container(
-                  color: Colors.white, // Ensure a white background for the copied image
-                  padding: const EdgeInsets.all(8.0),
-                  child: QrCodeWidget(
-                    url: url,
-                    size: 200,
-                  ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GestureDetector(
+              onLongPress: () => _copyQrCodeImage(context),
+              child: Tooltip(
+                message: 'Long press to copy image',
+                child: RepaintBoundary(
+                  key: _qrKey,
+                  child: customCard != null 
+                      ? Builder(
+                          builder: (context) {
+                            // The height of the card becomes its visual width when rotated.
+                            // We want the visual width to span about 80% of the screen width.
+                            final cardHeight = MediaQuery.of(context).size.width * 0.8;
+                            final cardWidth = cardHeight * 1.586;
+                            return RotatedBox(
+                              quarterTurns: 1,
+                              child: SizedBox(
+                                width: cardWidth, 
+                                height: cardHeight,
+                                child: customCard,
+                              ),
+                            );
+                          }
+                        )
+                      : Container(
+                          color: Colors.white, // Ensure a white background for the copied image
+                          padding: const EdgeInsets.all(8.0),
+                          child: QrCodeWidget(
+                            url: url,
+                            size: 200,
+                          ),
+                        ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.grey.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    url,
-                    style: const TextStyle(fontSize: 12),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+            if (customCard == null) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.grey.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.copy, size: 18),
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: url));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('URL copied to clipboard!')),
-                    );
-                  },
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        url,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF9094A6),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      icon: Icon(Icons.copy, size: 18, color: Theme.of(context).primaryColor),
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: url));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('URL copied to clipboard!')),
+                        );
+                      },
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: () {
-              ShareUtils.shareUrl(url, subject: title);
-            },
-            icon: const Icon(Icons.share),
-            label: const Text('Share via App'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).primaryColor,
-              foregroundColor: Colors.white,
-            ),
-          ),
-        ],
+              ),
+            ],
+          ],
+        ),
       ),
+      actionsAlignment: MainAxisAlignment.center,
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),

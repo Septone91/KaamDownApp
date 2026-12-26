@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:app/providers/auth_provider.dart';
+import 'package:app/widgets/report_dialog.dart';
 import 'package:app/screens/jobs/create_job_post_screen.dart';
 import 'package:app/screens/dashboard/user_reviews_screen.dart';
 import 'package:app/widgets/guest_blur_overlay.dart';
@@ -110,6 +111,53 @@ class _HelperDetailScreenState extends State<HelperDetailScreen> {
     final averageRating = (_helperData['averageRating'] as num?)?.toDouble() ?? (_helperData['contractorRating'] as num?)?.toDouble() ?? 0.0;
     final reviewCount = (_helperData['reviewCount'] as num?)?.toInt() ?? (_helperData['contractorReviewCount'] as num?)?.toInt() ?? 0;
 
+    final String currentUserId = Provider.of<AuthProvider>(context, listen: false).user?.uid ?? '';
+    
+    List<Widget> appBarActions = [];
+    if (widget.applications != null && widget.applications!.length > 1) {
+      appBarActions.addAll([
+        IconButton(
+          icon: const Icon(Icons.arrow_upward),
+          onPressed: _currentIndex > 0 ? _prevApplicant : null,
+        ),
+        IconButton(
+          icon: const Icon(Icons.arrow_downward),
+          onPressed: _currentIndex < widget.applications!.length - 1 ? _nextApplicant : null,
+        ),
+      ]);
+    }
+
+    if (currentUserId.isNotEmpty && currentUserId != _helperId) {
+      appBarActions.add(
+        PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'report') {
+              showDialog(
+                context: context,
+                builder: (ctx) => ReportDialog(
+                  targetType: 'user',
+                  targetId: _helperId,
+                  targetName: name,
+                ),
+              );
+            }
+          },
+          itemBuilder: (context) => [
+            const PopupMenuItem(
+              value: 'report',
+              child: Row(
+                children: [
+                  Icon(Icons.flag, color: Colors.red, size: 20),
+                  SizedBox(width: 8),
+                  Text('Report Helper', style: TextStyle(color: Colors.red)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFFAFAFA),
       appBar: AppBar(
@@ -118,18 +166,7 @@ class _HelperDetailScreenState extends State<HelperDetailScreen> {
         elevation: 0,
         backgroundColor: const Color(0xFFFAFAFA),
         foregroundColor: Colors.black87,
-        actions: widget.applications != null && widget.applications!.length > 1
-            ? [
-                IconButton(
-                  icon: const Icon(Icons.arrow_upward),
-                  onPressed: _currentIndex > 0 ? _prevApplicant : null,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.arrow_downward),
-                  onPressed: _currentIndex < widget.applications!.length - 1 ? _nextApplicant : null,
-                ),
-              ]
-            : null,
+        actions: appBarActions.isNotEmpty ? appBarActions : null,
       ),
       bottomNavigationBar: Provider.of<AuthProvider>(context).user?.uid != _helperId
           ? SafeArea(
